@@ -262,7 +262,7 @@
           onchange={handleChannelChange}
           options={[
             { value: "stable", label: "安定版" },
-            { value: "insider", label: "インサイダー版" },
+            { value: "pre-release", label: "プレリリース版" },
           ]}
         />
         {#if availableUpdate}

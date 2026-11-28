@@ -262,4 +262,4 @@ export interface AvailableUpdateInfo {
 }
 
 /** アプリケーションのアップデートチャンネル */
-export type UpdateChannel = "stable" | "insider";
+export type UpdateChannel = "stable" | "pre-release";

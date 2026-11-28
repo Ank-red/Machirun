@@ -11,7 +11,7 @@ const CHANNEL_STORAGE_KEY = "machirun_update_channel";
 const STABLE_ENDPOINT =
   "https://github.com/Ank-red/Machirun/releases/latest/download/latest.json";
 
-/** GitHub Releases 一覧API（インサイダー版エンドポイント解決用） */
+/** GitHub Releases 一覧API（プレリリース版エンドポイント解決用） */
 const GITHUB_RELEASES_API =
   "https://api.github.com/repos/Ank-red/Machirun/releases?per_page=10";
 
@@ -28,10 +28,10 @@ export class UpdaterService {
    */
   static getChannel(): UpdateChannel {
     const saved = localStorage.getItem(CHANNEL_STORAGE_KEY);
-    if (saved === "stable" || saved === "insider") {
+    if (saved === "stable" || saved === "pre-release") {
       return saved;
     }
-    return __APP_VERSION__.includes("-pre") ? "insider" : "stable";
+    return __APP_VERSION__.includes("-pre") ? "pre-release" : "stable";
   }
 
   /**
