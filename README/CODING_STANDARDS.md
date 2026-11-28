@@ -29,6 +29,9 @@
 
 ## 4. CSS・スタイリング規約
 
+- **BeerCSSファースト**: レイアウト・余白・角丸・配色・モーダル／ドロワーは、原則として BeerCSS のセマンティック要素（nav, main, article, dialog, ul.list など）とヘルパークラス（round, padding, max, scroll, surface-container 等）で組み立てる。
+- **独自CSSの制限**: <style> ブロックに書いてよいのは、BeerCSS に標準クラスが存在しないもの（aspect-ratio、ドロップゾーンの点線枠、テキストの省略表示、アプリ固有のブレークポイント微調整など）に限定する。
+- **コンポーネントの挙動はフレームワークに委ねる**: ドロワーの開閉アニメーション、オーバーレイ、角丸の方向（left / right）、Material 3 のサーフェス階層は独自実装せず、BeerCSS の nav.drawer や dialog.left / dialog.right をそのまま使う。
 - **アルファベット順ソート**: 全てのCSSプロパティ（Svelteの `<style>` ブロック、`scss` ファイル、インラインテンプレート等）はアルファベット順（A→Z）で記述する。これは `stylelint-order` によって自動検証される。
 - **レイアウト**: グリッドやフレックスボックス内のテキスト省略 (`text-overflow: ellipsis`) を正しく機能させるため、可変幅コンテナには `min-width: 0` を適切に付与する。
 
