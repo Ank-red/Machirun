@@ -26,6 +26,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "fetch:ffmpeg": "bun run fetchFfmpeg.ts",
     "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && tsc --noEmit && bun run lint",
     "lint": "bun run lint:code && bun run lint:style",
     "lint:code": "biome check src vite.config.ts contextCode.ts --write --unsafe",
@@ -35,7 +36,8 @@
     "release:patch": "bun run release.ts patch",
     "release:minor": "bun run release.ts minor",
     "release:major": "bun run release.ts major",
-    "release:pre": "bun run release.ts pre"
+    "release:pre": "bun run release.ts pre",
+    "live": "ffplay -rtsp_transport tcp rtsp://topaz.chat/live/"
   },
   "dependencies": {
     "@jsquash/avif": "^2.1.1",

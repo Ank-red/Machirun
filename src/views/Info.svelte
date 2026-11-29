@@ -3,20 +3,31 @@
 
   import Dropdown from "../components/Dropdown.svelte";
   import { IS_TAURI } from "../core/lcdSync";
-  import type { AvailableUpdateInfo, CommitEntry, UpdateChannel } from "../core/types";
+  import { StreamService } from "../core/stream";
+  import type { AvailableUpdateInfo, CommitEntry, StreamSettings, StreamStatus, UpdateChannel } from "../core/types";
   import { UpdaterService } from "../core/updater";
 
   // --- Props ---
 
   let {
     availableUpdate = $bindable<AvailableUpdateInfo | null>(null),
+    streamSettings = $bindable<StreamSettings>(StreamService.loadSettings()),
+    streamStatus = { isStreaming: false, rtmpUrl: "", lastError: "", ffmpegAvailable: false },
+    isTogglingStream = false,
     isUpdating = false,
     updateProgress = 0,
+    ontogglestream,
+    onsavestreamsettings,
     onupdate,
   }: {
     availableUpdate?: AvailableUpdateInfo | null;
+    streamSettings?: StreamSettings;
+    streamStatus?: StreamStatus;
+    isTogglingStream?: boolean;
     isUpdating?: boolean;
     updateProgress?: number;
+    ontogglestream?: () => void;
+    onsavestreamsettings?: () => void;
     onupdate?: () => void;
   } = $props();
 
@@ -98,6 +109,30 @@
   ];
 
   // --- State & Derived ---
+
+  /** VRChat視聴用URLコピー完了フラグ */
+  let watchUrlCopied = $state(false);
+
+  /** VRChat動画プレイヤーへ貼る視聴用URL */
+  let watchUrl = $derived(StreamService.buildWatchUrl(streamSettings));
+
+  // --- Handlers に追加 ---
+  /**
+   * VRChat視聴用URLをクリップボードへコピーする
+   */
+  async function copyWatchUrl(): Promise<void> {
+    await navigator.clipboard.writeText(watchUrl);
+    watchUrlCopied = true;
+    setTimeout(() => (watchUrlCopied = false), 2000);
+  }
+
+  /**
+   * ストリームキーをランダムに再生成して保存する
+   */
+  function regenerateStreamKey(): void {
+    streamSettings.streamKey = StreamService.generateStreamKey();
+    onsavestreamsettings?.();
+  }
 
   /** OBS URLのクリップボードコピー完了フラグ */
   let copied = $state(false);
@@ -289,17 +324,79 @@
     <hr />
     <div class="space"></div>
 
-    <h6><i>tv</i> OBS ブラウザソース連携</h6>
+    <h6><i>sensors</i> VRChat 動画プレイヤー直接配信（OBS不要）</h6>
     <p class="small-text">
-      OBS Studio の「ブラウザ」ソースに以下のURLを指定すると、車内LCD映像と放送音声が自動的に出力されます。
+      「配信開始」を押して、下のURLをVRChat内の動画プレイヤー（TopazChat対応プレイヤー等）に貼り付けるだけで車内LCD映像と放送音声が再生されます。
     </p>
-    <div class="row">
-      <code class="padding fill round">{OBS_URL}</code>
-      <button type="button" class="border small" onclick={copyObsUrl}>
-        <i>{copied ? "check" : "content_copy"}</i>
-        <span>{copied ? "コピー完了" : "URLをコピー"}</span>
+
+    {#if IS_TAURI && !streamStatus.ffmpegAvailable}
+      <p class="small-text error-text bold">
+        FFmpegが検出されていません。同梱バイナリまたはシステムのPATHを確認してください。
+      </p>
+    {/if}
+
+    <div class="row wrap">
+      <code class="padding fill round max truncate">{watchUrl}</code>
+      <button type="button" class="border small" onclick={copyWatchUrl}>
+        <i>{watchUrlCopied ? "check" : "content_copy"}</i>
+        <span>{watchUrlCopied ? "コピー完了" : "視聴URLをコピー"}</span>
       </button>
+      {#if IS_TAURI}
+        <button
+          type="button"
+          class={streamStatus.isStreaming ? "error small" : "primary small"}
+          disabled={isTogglingStream || !streamStatus.ffmpegAvailable}
+          onclick={() => ontogglestream?.()}
+        >
+          <i>{streamStatus.isStreaming ? "stop_circle" : "sensors"}</i>
+          <span>{streamStatus.isStreaming ? "配信停止" : "配信開始"}</span>
+        </button>
+      {/if}
     </div>
+
+    {#if streamStatus.lastError}
+      <p class="small-text error-text top-margin no-margin">エラー: {streamStatus.lastError}</p>
+    {/if}
+
+    <div class="small-space"></div>
+
+    <!-- svelte-ignore a11y_label_has_associated_control -->
+    <details>
+      <summary class="small-text bold">詳細設定</summary>
+      <div class="small-space"></div>
+
+      <div class="field label border small">
+        <input type="text" bind:value={streamSettings.rtmpBaseUrl} onchange={() => onsavestreamsettings?.()} />
+        <label>RTMP配信先ベースURL</label>
+      </div>
+      <div class="field label border small">
+        <input type="text" bind:value={streamSettings.watchBaseUrl} onchange={() => onsavestreamsettings?.()} />
+        <label>視聴用ベースURL</label>
+      </div>
+      <div class="row">
+        <div class="field label border small max no-margin">
+          <input type="text" bind:value={streamSettings.streamKey} onchange={() => onsavestreamsettings?.()} />
+          <label>ストリームキー</label>
+        </div>
+        <button type="button" class="border small" disabled={streamStatus.isStreaming} onclick={regenerateStreamKey}>
+          <i>autorenew</i>
+          <span>キー再生成</span>
+        </button>
+      </div>
+
+      <div class="small-space"></div>
+      <hr />
+      <div class="small-space"></div>
+
+      <p class="small-text no-margin">OBS Studio ブラウザソース用URL（従来方式）:</p>
+      <div class="row top-margin">
+        <code class="padding fill round">{OBS_URL}</code>
+        <button type="button" class="border small" onclick={copyObsUrl}>
+          <i>{copied ? "check" : "content_copy"}</i>
+          <span>{copied ? "コピー完了" : "URLをコピー"}</span>
+        </button>
+      </div>
+    </details>
   </article>
 
   <div class="space"></div>

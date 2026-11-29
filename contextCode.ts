@@ -27,7 +27,6 @@ const EXTRA_IGNORE = [
   "bun.lock",
   "package-lock.json",
   "Cargo.lock",
-  "bundle-code.ts",
   ".release-notes.md",
   OUTPUT_FILE,
 ];

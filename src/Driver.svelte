@@ -11,8 +11,15 @@
   import { AudioPlayerService } from "./core/audioPlayer";
   import { IS_TAURI, LcdSyncService } from "./core/lcdSync";
   import { PresetService } from "./core/preset";
+  import { StreamService } from "./core/stream";
   import { TimetableService } from "./core/timetable";
-  import type { AvailableUpdateInfo, LayerOperationValue, LoadedPresetItem } from "./core/types";
+  import type {
+    AvailableUpdateInfo,
+    LayerOperationValue,
+    LoadedPresetItem,
+    StreamSettings,
+    StreamStatus,
+  } from "./core/types";
   import { UpdaterService } from "./core/updater";
   import EditorView from "./views/Editor.svelte";
   import InfoView from "./views/Info.svelte";
@@ -120,6 +127,20 @@
 
   /** アプリ全体のミュート状態 */
   let isMuted = $state<boolean>(false);
+
+  /** 直接RTMP配信の設定 */
+  let streamSettings = $state<StreamSettings>(StreamService.loadSettings());
+
+  /** 直接RTMP配信の稼働ステータス */
+  let streamStatus = $state<StreamStatus>({
+    isStreaming: false,
+    rtmpUrl: "",
+    lastError: "",
+    ffmpegAvailable: false,
+  });
+
+  /** 配信開始・停止の切り替え中フラグ */
+  let isTogglingStream = $state(false);
 
   // --- Derived Timetable & Step Data ---
 
@@ -512,6 +533,44 @@
     }
   }
 
+  /**
+   * 配信設定を保存する
+   */
+  function handleSaveStreamSettings(): void {
+    StreamService.saveSettings(streamSettings);
+  }
+
+  /**
+   * 直接RTMP配信を開始または停止する
+   */
+  async function handleToggleStream(): Promise<void> {
+    if (!IS_TAURI || isTogglingStream) return;
+    isTogglingStream = true;
+    try {
+      if (streamStatus.isStreaming) {
+        streamStatus = await StreamService.stop();
+      } else {
+        StreamService.saveSettings(streamSettings);
+        streamStatus = await StreamService.start(streamSettings);
+        showNotice("配信を開始しました。視聴URLをVRChatの動画プレイヤーに貼り付けてください。");
+      }
+    } catch (err) {
+      showNotice(`配信エラー: ${String(err)}`);
+      streamStatus = await StreamService.getStatus();
+    } finally {
+      isTogglingStream = false;
+    }
+  }
+
+  /**
+   * VRChat動画プレイヤー用の視聴URLをクリップボードへコピーする
+   */
+  async function handleCopyWatchUrl(): Promise<void> {
+    const url = StreamService.buildWatchUrl(streamSettings);
+    await navigator.clipboard.writeText(url);
+    showNotice("VRChat視聴用URLをコピーしました");
+  }
+
   // --- Effects & Lifecycle ---
 
   /** アクティブなプリセットの画像バイナリが変わったらRust側へ登録 */
@@ -624,9 +683,24 @@
       unlistenKey = fn;
     });
 
+    StreamService.getStatus().then((s) => {
+      streamStatus = s;
+    });
+    const streamPoll = setInterval(() => {
+      if (streamStatus.isStreaming) {
+        StreamService.getStatus().then((s) => {
+          if (!s.isStreaming && s.lastError) {
+            showNotice(`配信が停止しました: ${s.lastError}`);
+          }
+          streamStatus = s;
+        });
+      }
+    }, 3000);
+
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       clearInterval(timer);
+      clearInterval(streamPoll);
       unlistenKey?.();
     };
   });
@@ -705,6 +779,30 @@
       onchange={handlePresetChange}
     />
   {/if}
+  {#if IS_TAURI}
+    <button
+      type="button"
+      class={streamStatus.isStreaming ? "error small" : "primary small"}
+      disabled={isTogglingStream || !streamStatus.ffmpegAvailable}
+      onclick={handleToggleStream}
+      title={streamStatus.ffmpegAvailable
+        ? streamStatus.isStreaming
+          ? "直接配信を停止"
+          : "VRChat向けに直接配信を開始"
+        : "FFmpegが見つかりません"}
+    >
+      <i>{streamStatus.isStreaming ? "stop_circle" : "sensors"}</i>
+      <span>{streamStatus.isStreaming ? "配信停止" : "配信開始"}</span>
+    </button>
+    <button
+      type="button"
+      class="border circle"
+      onclick={handleCopyWatchUrl}
+      title="VRChat動画プレイヤー用の視聴URLをコピー"
+    >
+      <i>link</i>
+    </button>
+  {/if}
   <button type="button" class="border circle" onclick={toggleMute} title={isMuted ? "ミュート解除" : "ミュート"}>
     <i>{isMuted ? "volume_off" : "volume_up"}</i>
   </button>
@@ -779,7 +877,17 @@
       </article>
     {/if}
   {:else if currentView === "info"}
-    <InfoView bind:availableUpdate onupdate={handleApplyUpdate} {isUpdating} {updateProgress} />
+    <InfoView
+      bind:availableUpdate
+      bind:streamSettings
+      {streamStatus}
+      {isTogglingStream}
+      ontogglestream={handleToggleStream}
+      onsavestreamsettings={handleSaveStreamSettings}
+      onupdate={handleApplyUpdate}
+      {isUpdating}
+      {updateProgress}
+    />
   {/if}
 
   {#if missingFilesNotice}

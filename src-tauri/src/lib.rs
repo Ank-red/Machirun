@@ -1,3 +1,5 @@
+mod stream;
+
 use device_query::{DeviceQuery, DeviceState, Keycode};
 use lazy_static::lazy_static;
 use serde::{Deserialize, Serialize};
@@ -195,31 +197,28 @@ const OBS_LCD_HTML: &str = r#"<!DOCTYPE html>
 
 /// ローカルHTTPサーバーで保持・配信するLCDおよび音声の同期状態
 #[derive(Clone, Serialize, Deserialize, Default)]
-struct LcdServerState {
-    preset: Option<serde_json::Value>,
-    group_no: String,
-    slide_idx: usize,
-    layer_indices: HashMap<String, serde_json::Value>,
-    playing_audio_file: String,
+pub(crate) struct LcdServerState {
+    // フィールドは既存のまま（pub(crate) を各フィールドに付与）
+    pub(crate) preset: Option<serde_json::Value>,
+    pub(crate) group_no: String,
+    pub(crate) slide_idx: usize,
+    pub(crate) layer_indices: HashMap<String, serde_json::Value>,
+    pub(crate) playing_audio_file: String,
     #[serde(default)]
-    playing_audio_files: Vec<String>,
-    audio_nonce: u64,
+    pub(crate) playing_audio_files: Vec<String>,
+    pub(crate) audio_nonce: u64,
     #[serde(default)]
-    asset_revision: u64,
+    pub(crate) asset_revision: u64,
 }
 
-/// アセットバイナリの更新・差し替え検知用リビジョン番号
-static ASSET_REVISION: AtomicU64 = AtomicU64::new(1);
+pub(crate) static ASSET_REVISION: AtomicU64 = AtomicU64::new(1);
 
 lazy_static! {
-    /// フロントエンドから同期された最新のLCD表示状態
-    static ref LCD_STATE: Arc<Mutex<LcdServerState>> =
+    pub(crate) static ref LCD_STATE: Arc<Mutex<LcdServerState>> =
         Arc::new(Mutex::new(LcdServerState::default()));
-    /// フロントエンドから登録された画像バイナリのキャッシュ
-    static ref IMAGE_BLOBS_CACHE: Arc<Mutex<HashMap<String, Vec<u8>>>> =
+    pub(crate) static ref IMAGE_BLOBS_CACHE: Arc<Mutex<HashMap<String, Vec<u8>>>> =
         Arc::new(Mutex::new(HashMap::new()));
-    /// フロントエンドから登録された音声バイナリのキャッシュ
-    static ref AUDIO_BLOBS_CACHE: Arc<Mutex<HashMap<String, Vec<u8>>>> =
+    pub(crate) static ref AUDIO_BLOBS_CACHE: Arc<Mutex<HashMap<String, Vec<u8>>>> =
         Arc::new(Mutex::new(HashMap::new()));
 }
 
@@ -227,9 +226,28 @@ lazy_static! {
 #[tauri::command]
 fn sync_lcd_to_rust(mut state: LcdServerState) {
     state.asset_revision = ASSET_REVISION.load(Ordering::SeqCst);
+    stream::on_state_synced(&state);
     if let Ok(mut locked) = LCD_STATE.lock() {
         *locked = state;
     }
+}
+
+/// RTMP直接配信を開始するTauriコマンド
+#[tauri::command]
+fn start_rtmp_stream(rtmp_url: String) -> Result<stream::StreamStatus, String> {
+    stream::start_stream_internal(rtmp_url)
+}
+
+/// RTMP直接配信を停止するTauriコマンド
+#[tauri::command]
+fn stop_rtmp_stream() -> stream::StreamStatus {
+    stream::stop_stream_internal()
+}
+
+/// 現在のRTMP直接配信ステータスを取得するTauriコマンド
+#[tauri::command]
+fn get_stream_status() -> stream::StreamStatus {
+    stream::get_stream_status_internal()
 }
 
 /// 画像バイナリ一式をRust側のメモリキャッシュへ登録するTauriコマンド
@@ -239,6 +257,7 @@ fn register_image_blobs(blobs: HashMap<String, Vec<u8>>) {
     if let Ok(mut locked) = IMAGE_BLOBS_CACHE.lock() {
         *locked = blobs;
     }
+    stream::on_assets_updated();
 }
 
 /// 音声バイナリ一式をRust側のメモリキャッシュへ登録するTauriコマンド
@@ -618,8 +637,10 @@ pub fn run() {
 
                     if !should_close {
                         api.prevent_close();
+                        return;
                     }
                 }
+                stream::stop_stream_internal();
             }
         })
         .plugin(tauri_plugin_opener::init())
@@ -636,7 +657,10 @@ pub fn run() {
             confirm_unsaved_dialog,
             set_unsaved_changes,
             check_update_with_endpoint,
-            install_update_with_endpoint
+            install_update_with_endpoint,
+            start_rtmp_stream,
+            stop_rtmp_stream,
+            get_stream_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

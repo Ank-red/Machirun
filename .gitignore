@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 .svelte-check
+src-tauri/binaries/
 
 # Editor directories and files
 .vscode/*

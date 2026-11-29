@@ -8,7 +8,7 @@
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173/driver.html",
     "beforeDevCommand": "bun dev",
-    "beforeBuildCommand": "bun run build"
+    "beforeBuildCommand": "bun run fetch:ffmpeg && bun run build"
   },
   "app": {
     "windows": [
@@ -41,6 +41,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "externalBin": [ "binaries/ffmpeg" ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
@@ -53,15 +54,15 @@
     "linux": {
       "appimage": {
         "bundleMediaFramework": false,
-        "files": {}
+        "files": { }
       },
       "deb": {
-        "files": {},
+        "files": { },
         "desktopTemplate": "linux/machirun.desktop"
       },
       "rpm": {
         "epoch": 0,
-        "files": {},
+        "files": { },
         "release": "1",
         "desktopTemplate": "linux/machirun.desktop"
       }

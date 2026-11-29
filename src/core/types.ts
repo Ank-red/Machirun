@@ -265,3 +265,23 @@ export interface AvailableUpdateInfo {
 
 /** アプリケーションのアップデートチャンネル */
 export type UpdateChannel = "stable" | "pre-release";
+
+// --- Direct RTMP Streaming Types ---
+
+/** 直接RTMP配信の接続設定 */
+export interface StreamSettings {
+  /** 配信先RTMPベースURL (例: "rtmp://topaz.chat/live") */
+  rtmpBaseUrl: string;
+  /** VRChat動画プレイヤー用の視聴ベースURL (例: "rtspt://topaz.chat/live") */
+  watchBaseUrl: string;
+  /** ストリームキー */
+  streamKey: string;
+}
+
+/** Rust側RTMP配信エンジンの稼働ステータス */
+export interface StreamStatus {
+  isStreaming: boolean;
+  rtmpUrl: string;
+  lastError: string;
+  ffmpegAvailable: boolean;
+}

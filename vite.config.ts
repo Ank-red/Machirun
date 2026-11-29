@@ -48,9 +48,8 @@ function getGitChangelog(): CommitEntry[] {
       .filter((entry) => {
         const trimmed = entry.subject.trim();
         const isDevCommit = /^dev(?:\([^)]+\))?\s*[:：]/i.test(trimmed);
-        const isPreReleaseCommit = /^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.]+$/.test(
-          trimmed,
-        );
+        const isPreReleaseCommit =
+          /^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.]+$/.test(trimmed);
         const isBetaCommit = /^0.4.*/i.test(trimmed);
         return !(
           isDevCommit ||
