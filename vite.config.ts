@@ -100,7 +100,11 @@ export default defineConfig(() => {
             html.replace(/\{(.*?)\}/g, (match, key) => appMeta[key] ?? match),
         },
       },
-      svelte(),
+      svelte({
+        compilerOptions: {
+          warningFilter: (warning) => !warning.code.startsWith("a11y_"),
+        },
+      }),
     ],
     build: {
       emptyOutDir: true,

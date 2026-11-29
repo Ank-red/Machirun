@@ -360,7 +360,6 @@
 
     <div class="small-space"></div>
 
-    <!-- svelte-ignore a11y_label_has_associated_control -->
     <details>
       <summary class="small-text bold">詳細設定</summary>
       <div class="small-space"></div>

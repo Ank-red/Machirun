@@ -397,7 +397,6 @@
 <!-- プリセット詳細設定モーダル -->
 <div class="overlay" class:active={open} role="presentation" onclick={() => (open = false)}></div>
 
-<!-- svelte-ignore a11y_label_has_associated_control -->
 <dialog class="modal surface-container settings-modal" class:active={open}>
   <div class="row">
     <h6 class="small max no-margin">プリセット詳細設定</h6>

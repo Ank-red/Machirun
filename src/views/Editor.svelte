@@ -548,8 +548,6 @@
 {/snippet}
 
 <!-- 右ペイン用 Snippet：選択中ステップのインスペクタ -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<!-- svelte-ignore a11y_label_has_associated_control -->
 {#snippet inspectorPane()}
   <div class="row">
     <h6 class="small max no-margin">ステップ設定</h6>

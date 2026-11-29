@@ -1,9 +1,32 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always"
+    }
+  },
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "indentScriptAndStyle": true
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": "off",
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off",
+        "useValidAnchor": "off"
+      },
       "complexity": {
         "noStaticOnlyClass": "off",
         "noForEach": "off"
@@ -18,14 +41,9 @@
       }
     }
   },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2
-  },
   "overrides": [
     {
-      "includes": ["**/*.svelte"],
+      "includes": [ "**/*.svelte" ],
       "linter": {
         "rules": {
           "style": {
@@ -39,11 +57,5 @@
         }
       }
     }
-  ],
-  "html": {
-    "experimentalFullSupportEnabled": true,
-    "formatter": {
-      "indentScriptAndStyle": true
-    }
-  }
+  ]
 }

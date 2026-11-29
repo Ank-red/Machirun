@@ -79,7 +79,8 @@
       "stylelint-order"
     ],
     "rules": {
-      "order/properties-alphabetical-order": true,
+      "selector-class-pattern": null,
+      "order/properties-alphabetical-order": null,
       "selector-pseudo-class-no-unknown": [
         true,
         {

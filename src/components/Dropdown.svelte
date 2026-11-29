@@ -67,8 +67,6 @@
   </button>
   <menu class="dropdown-menu" class:open-up={openUpward}>
     {#each options as opt, i (`${String(opt.value)}-${i}`)}
-      <!-- svelte-ignore a11y_click_events_have_key_events -->
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <li class:active={opt.value === value} onclick={() => selectItem(opt.value)}>
         {opt.label}
       </li>
