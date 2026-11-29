@@ -3,7 +3,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "complexity": {
         "noStaticOnlyClass": "off",
         "noForEach": "off"
@@ -18,9 +18,14 @@
       }
     }
   },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
   "overrides": [
     {
-      "includes": [ "**/*.svelte" ],
+      "includes": ["**/*.svelte"],
       "linter": {
         "rules": {
           "style": {
@@ -34,5 +39,11 @@
         }
       }
     }
-  ]
+  ],
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "indentScriptAndStyle": true
+    }
+  }
 }

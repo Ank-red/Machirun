@@ -31,7 +31,7 @@
           name: "停留所名レイヤー",
           linkedToCsvStop: true,
           defaultItemId: "",
-          items: { "0": "a1b2c3d4e5f60002" },
+          items: { 0: "a1b2c3d4e5f60002" },
         },
       },
       audios: {
@@ -41,7 +41,7 @@
         },
       },
       audioGroups: {
-        "1": {
+        1: {
           name: "チャイム＋始発案内",
           audioIds: ["f1e2d3c4b5a60000", "f1e2d3c4b5a60001"],
         },
@@ -51,11 +51,11 @@
           name: "次停留所放送",
           linkedToCsvStop: true,
           inheritPrevious: false,
-          items: { "0": "group:1", "1": "__NONE__" },
+          items: { 0: "group:1", 1: "__NONE__" },
         },
       },
       lcdGroups: {
-        "1": {
+        1: {
           name: "通常走行ループ",
           loop: true,
           slides: [
@@ -69,7 +69,7 @@
         },
       },
       stopLcdOverrides: {
-        "0": { phase_announce: 2 },
+        0: { phase_announce: 2 },
       },
       progressionPhases: [
         {

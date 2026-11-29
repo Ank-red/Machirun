@@ -48,9 +48,7 @@
   {:else if !hasLoadedPresets}
     <div class="padding">
       <h5>.mchrn プリセットファイルが読み込まれていません</h5>
-      <p class="small-text">
-        上部の「mchrn追加読込」ボタンから運行プリセットファイルを選択してください。
-      </p>
+      <p class="small-text">上部の「mchrn追加読込」ボタンから運行プリセットファイルを選択してください。</p>
     </div>
   {:else if currentTrip && currentStop}
     <div class="row center-align">
@@ -110,9 +108,7 @@
           type="button"
           class="extra"
           onclick={onretreat}
-          disabled={hasPresetActions
-            ? currentActionIdx === 0
-            : currentStopIdx === 0}
+          disabled={hasPresetActions ? currentActionIdx === 0 : currentStopIdx === 0}
         >
           ◀ 前へ
         </button>

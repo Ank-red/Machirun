@@ -1,7 +1,8 @@
 import { encode as encodeAvif } from "@jsquash/avif";
 import { invoke } from "@tauri-apps/api/core";
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
+import { strFromU8, strToU8, unzipSync, type Zippable, zipSync } from "fflate";
 import { createOggEncoder } from "wasm-media-encoders";
+import { PresetService } from "./preset";
 import type {
   AudioAsset,
   ConvertedAssetResult,
@@ -11,7 +12,6 @@ import type {
   RoutePreset,
   StartupLoadPayload,
 } from "./types";
-import { PresetService } from "./preset";
 
 /** localStorage に保持する読み込み済みファイルパス一覧のキー */
 const RECENT_PATHS_STORAGE_KEY = "machirun_recent_mchrn_paths";
@@ -75,9 +75,11 @@ export class ArchiveService {
       avifBytes = new Uint8Array(encodedBuffer);
     }
 
-    const hashId = existingHashId ?? this.generateAssetId();
+    const hashId = existingHashId ?? ArchiveService.generateAssetId();
     const fileName = `${hashId}.avif`;
-    const objectUrl = URL.createObjectURL(this.toBlob(avifBytes, "image/avif"));
+    const objectUrl = URL.createObjectURL(
+      ArchiveService.toBlob(avifBytes, "image/avif"),
+    );
 
     return {
       hashId,
@@ -147,10 +149,10 @@ export class ArchiveService {
       }
     }
 
-    const hashId = existingHashId ?? this.generateAssetId();
+    const hashId = existingHashId ?? ArchiveService.generateAssetId();
     const fileName = `${hashId}.opus`;
     const objectUrl = URL.createObjectURL(
-      this.toBlob(opusBytes, "audio/ogg; codecs=opus"),
+      ArchiveService.toBlob(opusBytes, "audio/ogg; codecs=opus"),
     );
 
     return {
@@ -162,11 +164,11 @@ export class ArchiveService {
   }
 
   /**
-     * 未保存変更（Dirty状態）を検知するための状態スナップショット文字列を生成する
-     * @param preset 対象のプリセット
-     * @param timetableCsv ダイヤグラムCSV文字列
-     * @returns 比較用のJSON文字列
-     */
+   * 未保存変更（Dirty状態）を検知するための状態スナップショット文字列を生成する
+   * @param preset 対象のプリセット
+   * @param timetableCsv ダイヤグラムCSV文字列
+   * @returns 比較用のJSON文字列
+   */
   static createSnapshot(preset: RoutePreset, timetableCsv: string): string {
     return JSON.stringify({ preset, timetableCsv });
   }
@@ -252,15 +254,15 @@ export class ArchiveService {
    */
   static async openFilesNative(): Promise<RawFilePayload[]> {
     if (!("__TAURI_INTERNALS__" in window)) return [];
-    const defaultDir = this.getLastDirectory();
+    const defaultDir = ArchiveService.getLastDirectory();
     return invoke<RawFilePayload[]>("open_mchrn_files_dialog", { defaultDir });
   }
 
   /**
-    * 指定されたパス配列から `.mchrn` ファイルを読み込む（起動時の自動復元用）
-    * @param paths ファイルパスの配列
-    * @returns 読み込めたファイル配列と、移動・削除されたパス配列
-    */
+   * 指定されたパス配列から `.mchrn` ファイルを読み込む（起動時の自動復元用）
+   * @param paths ファイルパスの配列
+   * @returns 読み込めたファイル配列と、移動・削除されたパス配列
+   */
   static async readFilesByPaths(paths: string[]): Promise<StartupLoadPayload> {
     if (!("__TAURI_INTERNALS__" in window) || paths.length === 0) {
       return { loaded: [], missing: [] };
@@ -309,7 +311,7 @@ export class ArchiveService {
             path: targetPath,
             data: byteArray,
           });
-          this.rememberDirectoryFromFile(saved);
+          ArchiveService.rememberDirectoryFromFile(saved);
           return saved;
         } catch (err) {
           console.warn(
@@ -322,10 +324,10 @@ export class ArchiveService {
       try {
         const saved = await invoke<string>("save_mchrn_file", {
           defaultName,
-          defaultDir: this.getLastDirectory(),
+          defaultDir: ArchiveService.getLastDirectory(),
           data: byteArray,
         });
-        this.rememberDirectoryFromFile(saved);
+        ArchiveService.rememberDirectoryFromFile(saved);
         return saved;
       } catch (err) {
         if (err !== "Cancelled") console.error("Save failed:", err);
@@ -334,7 +336,7 @@ export class ArchiveService {
     }
 
     const url = URL.createObjectURL(
-      this.toBlob(zippedBytes, "application/octet-stream"),
+      ArchiveService.toBlob(zippedBytes, "application/octet-stream"),
     );
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -373,7 +375,7 @@ export class ArchiveService {
       if (unzipped[path]) {
         imageBlobs[asset.fileName] = unzipped[path];
         imageUrls[hashId] = URL.createObjectURL(
-          this.toBlob(unzipped[path], "image/avif"),
+          ArchiveService.toBlob(unzipped[path], "image/avif"),
         );
       }
     }
@@ -383,7 +385,7 @@ export class ArchiveService {
       if (unzipped[path]) {
         audioBlobs[asset.fileName] = unzipped[path];
         audioUrls[hashId] = URL.createObjectURL(
-          this.toBlob(unzipped[path], "audio/ogg; codecs=opus"),
+          ArchiveService.toBlob(unzipped[path], "audio/ogg; codecs=opus"),
         );
       }
     }
@@ -405,6 +407,6 @@ export class ArchiveService {
    */
   static async importMchrn(file: File): Promise<LoadedArchive> {
     const buffer = new Uint8Array(await file.arrayBuffer());
-    return this.importFromBytes(buffer);
+    return ArchiveService.importFromBytes(buffer);
   }
 }

@@ -48,10 +48,8 @@ function getGitChangelog(): CommitEntry[] {
         const isDevCommit = /^dev(?:\([^)]+\))?\s*[:：]/i.test(
           entry.subject.trim(),
         );
-        const isBetaCommit = /^0.4.*/i.test(
-          entry.subject.trim(),
-        );
-        return !(isDevCommit || isBetaCommit && !entry.versionTag);
+        const isBetaCommit = /^0.4.*/i.test(entry.subject.trim());
+        return !(isDevCommit || (isBetaCommit && !entry.versionTag));
       });
   } catch {
     return [];

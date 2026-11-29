@@ -40,7 +40,7 @@ export class UpdaterService {
    */
   static setChannel(channel: UpdateChannel): void {
     localStorage.setItem(CHANNEL_STORAGE_KEY, channel);
-    this.pendingEndpoint = null;
+    UpdaterService.pendingEndpoint = null;
   }
 
   /**
@@ -80,12 +80,12 @@ export class UpdaterService {
    * @returns 更新が存在する場合はバージョン情報、なければ null
    */
   static async checkForUpdates(
-    channel: UpdateChannel = this.getChannel(),
+    channel: UpdateChannel = UpdaterService.getChannel(),
   ): Promise<AvailableUpdateInfo | null> {
     if (!IS_TAURI) return null;
 
     try {
-      const endpoint = await this.resolveEndpoint(channel);
+      const endpoint = await UpdaterService.resolveEndpoint(channel);
       if (!endpoint) return null;
 
       const result = await invoke<AvailableUpdateInfo | null>(
@@ -93,7 +93,7 @@ export class UpdaterService {
         { endpoint },
       );
 
-      this.pendingEndpoint = result ? endpoint : null;
+      UpdaterService.pendingEndpoint = result ? endpoint : null;
       return result;
     } catch (err) {
       console.warn("Update check skipped or failed:", err);
@@ -108,10 +108,10 @@ export class UpdaterService {
   static async downloadAndInstall(
     onProgress?: (percent: number) => void,
   ): Promise<void> {
-    if (!this.pendingEndpoint) {
-      await this.checkForUpdates();
+    if (!UpdaterService.pendingEndpoint) {
+      await UpdaterService.checkForUpdates();
     }
-    if (!this.pendingEndpoint) return;
+    if (!UpdaterService.pendingEndpoint) return;
 
     const unlisten = await listen<number>("update-progress", (event) => {
       onProgress?.(event.payload);
@@ -119,7 +119,7 @@ export class UpdaterService {
 
     try {
       await invoke("install_update_with_endpoint", {
-        endpoint: this.pendingEndpoint,
+        endpoint: UpdaterService.pendingEndpoint,
       });
     } finally {
       unlisten();
