@@ -15,8 +15,8 @@
 </script>
 
 <!-- 共通アプリケーションヘッダー -->
-<header class="responsive top-margin" data-tauri-drag-region>
-  <nav class="toolbar padding" data-tauri-drag-region>
+<header class="fixed transparent responsive" data-tauri-drag-region>
+  <nav class="toolbar elevate padding margin" data-tauri-drag-region>
     <span class="large-text bold left-margin title-switch">
       <span>{title}</span>
     </span>

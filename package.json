@@ -26,7 +26,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && tsc --noEmit",
+    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && tsc --noEmit && bun run lint",
     "lint": "bun run lint:code && bun run lint:style",
     "lint:code": "biome check src vite.config.ts contextCode.ts --write --unsafe",
     "lint:style": "stylelint \"src/**/*.{css,scss,svelte}\" --fix",

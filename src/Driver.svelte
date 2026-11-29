@@ -1,26 +1,44 @@
 <script lang="ts">
   // --- Imports ---
 
-  import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import StarfView from "./views/Starf.svelte";
-  import EditorView from "./views/Editor.svelte";
-  import InfoView from "./views/Info.svelte";
+  import { onMount, type Snippet } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import Dropdown from "./components/Dropdown.svelte";
+  import FileButton from "./components/FileButton.svelte";
+  import Header from "./components/Header.svelte";
   import { ArchiveService } from "./core/archive";
   import { AudioPlayerService } from "./core/audioPlayer";
   import { IS_TAURI, LcdSyncService } from "./core/lcdSync";
   import { PresetService } from "./core/preset";
   import { TimetableService } from "./core/timetable";
-  import { UpdaterService } from "./core/updater";
   import type { AvailableUpdateInfo, LayerOperationValue, LoadedPresetItem } from "./core/types";
-  import Dropdown from "./components/Dropdown.svelte";
-  import FileButton from "./components/FileButton.svelte";
-  import Header from "./components/Header.svelte";
+  import { UpdaterService } from "./core/updater";
+  import EditorView from "./views/Editor.svelte";
+  import InfoView from "./views/Info.svelte";
+  import StarfView from "./views/Starf.svelte";
 
   // --- Constants & Services ---
 
+  /** 3カラム常時表示のブレークポイント判定 */
+  const isWide = new MediaQuery("(min-width: 1441px)");
+
   /** 車載器運行用の音声プレイヤーインスタンス */
   const driverAudioPlayer = new AudioPlayerService();
+
+  // --- Editor Pane State ---
+
+  /** エディタ左ペイン（ステップ一覧）の描画Snippet */
+  let editorLeftPane = $state<Snippet | null>(null);
+
+  /** エディタ右ペイン（インスペクタ）の描画Snippet */
+  let editorRightPane = $state<Snippet | null>(null);
+
+  /** 狭幅時の左ドロワー開閉状態 */
+  let editorLeftOpen = $state(false);
+
+  /** 狭幅時の右ドロワー開閉状態 */
+  let editorRightOpen = $state(false);
 
   // --- View & Preset Collection State ---
 
@@ -614,6 +632,33 @@
   });
 </script>
 
+{#if currentView === "editor" && activeItem}
+  {#if isWide.current}
+    <nav class="left drawer top-align left-align scroll editor-pane padding surface-container">
+      <div class="pane-inner">{@render editorLeftPane?.()}</div>
+    </nav>
+    <nav class="right drawer top-align left-align scroll editor-pane padding surface-container">
+      <div class="pane-inner">{@render editorRightPane?.()}</div>
+    </nav>
+  {:else}
+    <div
+      class="overlay"
+      class:active={editorLeftOpen || editorRightOpen}
+      role="presentation"
+      onclick={() => {
+        editorLeftOpen = false;
+        editorRightOpen = false;
+      }}
+    ></div>
+    <dialog class="left scroll editor-pane surface-container" class:active={editorLeftOpen}>
+      {@render editorLeftPane?.()}
+    </dialog>
+    <dialog class="right scroll editor-pane surface-container" class:active={editorRightOpen}>
+      {@render editorRightPane?.()}
+    </dialog>
+  {/if}
+{/if}
+
 <Header title="Machirun">
   <Dropdown
     value={currentView}
@@ -679,7 +724,7 @@
   {/if}
 </Header>
 
-<main class="responsive padding">
+<main class="responsive">
   {#if currentView === "driver"}
     <StarfView
       isLoading={isLoadingPresets}
@@ -701,12 +746,17 @@
       </article>
     {:else if activeItem}
       <EditorView
+        bind:leftPane={editorLeftPane}
+        bind:rightPane={editorRightPane}
+        bind:leftOpen={editorLeftOpen}
+        bind:rightOpen={editorRightOpen}
         bind:preset={activeItem.preset}
         bind:timetableCsv={activeItem.timetableCsv}
         bind:imageBlobs={activeItem.imageBlobs}
         bind:imageUrls={activeItem.imageUrls}
         bind:audioBlobs={activeItem.audioBlobs}
         bind:audioUrls={activeItem.audioUrls}
+        isWide={isWide.current}
         {isMuted}
         {isDirty}
         oncreate={handleCreateNewPreset}
@@ -739,3 +789,13 @@
     </div>
   {/if}
 </main>
+
+<style>
+  .editor-pane {
+    inline-size: 20rem;
+  }
+
+  .pane-inner {
+    inline-size: 100%;
+  }
+</style>

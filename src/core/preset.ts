@@ -1,8 +1,8 @@
 import type {
   ActionStep,
+  AudioSlot,
   LayerOperationValue,
   LayerSlot,
-  AudioSlot,
   LcdSlide,
   ProgressionPhase,
   ResolvedActionState,
@@ -18,9 +18,7 @@ export class PresetService {
    * @param pattern "1-step"（案内のみ）または "3-step"（案内・到着・発車）
    * @returns ProgressionPhase の配列
    */
-  static createPhaseTemplate(
-    pattern: "1-step" | "3-step",
-  ): ProgressionPhase[] {
+  static createPhaseTemplate(pattern: "1-step" | "3-step"): ProgressionPhase[] {
     if (pattern === "1-step") {
       return [
         {
@@ -114,7 +112,7 @@ export class PresetService {
         },
       },
       stopLcdOverrides: {},
-      progressionPhases: this.createPhaseTemplate("3-step"),
+      progressionPhases: PresetService.createPhaseTemplate("3-step"),
       actions: [],
       interrupts: [],
     };
@@ -126,7 +124,7 @@ export class PresetService {
    * @returns マイグレーション済みの RoutePreset
    */
   static ensureMigrated(raw: Partial<RoutePreset>): RoutePreset {
-    const defaults = this.createDefault();
+    const defaults = PresetService.createDefault();
     const preset: RoutePreset = {
       meta: raw.meta ?? defaults.meta,
       images: raw.images ?? {},
@@ -191,7 +189,12 @@ export class PresetService {
     slot: LayerSlot | undefined,
     activeIdx: LayerOperationValue | undefined,
   ): string {
-    if (!slot || activeIdx === null || activeIdx === undefined || activeIdx === "+1") {
+    if (
+      !slot ||
+      activeIdx === null ||
+      activeIdx === undefined ||
+      activeIdx === "+1"
+    ) {
       return "";
     }
 
@@ -261,12 +264,12 @@ export class PresetService {
           }
         }
 
-        const overrideLcd =
-          preset.stopLcdOverrides?.[String(sIdx)]?.[phase.id];
+        const overrideLcd = preset.stopLcdOverrides?.[String(sIdx)]?.[phase.id];
 
         result.push({
           stepNo: result.length + 1,
           label: `${stopName} - ${phase.label}`,
+          phaseId: phase.id,
           setStopIndex: isFirstPhaseOfStop ? sIdx : undefined,
           setLcdGroupNo: overrideLcd ?? phase.lcdGroupNo,
           setLayers: isFirstPhaseOfStop ? setLayers : undefined,
@@ -327,7 +330,7 @@ export class PresetService {
     effectiveActions: ActionStep[] = preset.actions,
   ): ResolvedActionState {
     const defaultGroupNo = Object.keys(preset.lcdGroups)[0] ?? "1";
-    const layerIndices = this.createInitialLayerIndices(preset);
+    const layerIndices = PresetService.createInitialLayerIndices(preset);
 
     if (targetIdx < 0 || effectiveActions.length === 0) {
       return { stopIndex: 0, lcdGroupNo: defaultGroupNo, layerIndices };
@@ -430,16 +433,24 @@ export class PresetService {
 
     for (const slotKey of playAudioSlots ?? []) {
       const slot = preset.audioSlots?.[slotKey];
-      const targetId = this.resolveAudioSlotTargetId(slot, stopIndex);
+      const targetId = PresetService.resolveAudioSlotTargetId(slot, stopIndex);
       if (!targetId) continue;
 
-      const seq = this.resolveAudioSequence(preset, audioUrls, targetId);
+      const seq = PresetService.resolveAudioSequence(
+        preset,
+        audioUrls,
+        targetId,
+      );
       allUrls.push(...seq.urls);
       allFileNames.push(...seq.fileNames);
     }
 
     if (directAudioId) {
-      const seq = this.resolveAudioSequence(preset, audioUrls, directAudioId);
+      const seq = PresetService.resolveAudioSequence(
+        preset,
+        audioUrls,
+        directAudioId,
+      );
       allUrls.push(...seq.urls);
       allFileNames.push(...seq.fileNames);
     }
@@ -614,7 +625,7 @@ export class PresetService {
     slotKey: string,
     checked: boolean,
   ): void {
-    slide.visibleLayers = this.toggleKeyInList(
+    slide.visibleLayers = PresetService.toggleKeyInList(
       slide.visibleLayers,
       slotKey,
       checked,
@@ -677,7 +688,7 @@ export class PresetService {
     if (!source) return;
     const clone: ActionStep = JSON.parse(JSON.stringify(source));
     preset.actions.splice(idx + 1, 0, clone);
-    this.renumberSteps(preset.actions);
+    PresetService.renumberSteps(preset.actions);
   }
 
   /**
@@ -696,7 +707,7 @@ export class PresetService {
     const temp = preset.actions[idx];
     preset.actions[idx] = preset.actions[targetIdx];
     preset.actions[targetIdx] = temp;
-    this.renumberSteps(preset.actions);
+    PresetService.renumberSteps(preset.actions);
   }
 
   /**
@@ -706,7 +717,7 @@ export class PresetService {
    */
   static removeActionStep(preset: RoutePreset, idx: number): void {
     preset.actions.splice(idx, 1);
-    this.renumberSteps(preset.actions);
+    PresetService.renumberSteps(preset.actions);
   }
 
   /**
@@ -726,5 +737,72 @@ export class PresetService {
     } else {
       step.setLayers[slotKey] = val;
     }
+  }
+
+  /**
+   * プリセット内で現在参照されている全画像ハッシュIDの集合を返す
+   * @param preset 対象のプリセット
+   * @returns 使用中画像IDのSet
+   */
+  static collectUsedImageIds(preset: RoutePreset): Set<string> {
+    const used = new Set<string>();
+
+    for (const grp of Object.values(preset.lcdGroups)) {
+      for (const slide of grp.slides) {
+        if (slide.baseImageId) used.add(slide.baseImageId);
+      }
+    }
+
+    for (const slot of Object.values(preset.layerSlots)) {
+      if (slot.defaultItemId) used.add(slot.defaultItemId);
+      for (const imgId of Object.values(slot.items)) {
+        if (imgId) used.add(imgId);
+      }
+    }
+
+    return used;
+  }
+
+  /**
+   * プリセット内で現在参照されている全音声ハッシュIDの集合を返す
+   * @param preset 対象のプリセット
+   * @returns 使用中音声IDのSet
+   */
+  static collectUsedAudioIds(preset: RoutePreset): Set<string> {
+    const used = new Set<string>();
+    const addTarget = (targetId?: string): void => {
+      if (!targetId || targetId === "__NONE__") return;
+      if (targetId.startsWith("group:")) {
+        const grp = preset.audioGroups?.[targetId.slice(6)];
+        for (const id of grp?.audioIds ?? []) {
+          if (id) used.add(id);
+        }
+      } else {
+        used.add(targetId);
+      }
+    };
+
+    for (const grp of Object.values(preset.audioGroups ?? {})) {
+      for (const id of grp.audioIds) {
+        if (id) used.add(id);
+      }
+    }
+
+    for (const slot of Object.values(preset.audioSlots ?? {})) {
+      addTarget(slot.defaultItemId);
+      for (const val of Object.values(slot.items)) {
+        addTarget(val);
+      }
+    }
+
+    for (const step of preset.actions) {
+      addTarget(step.playAudioId);
+    }
+
+    for (const intr of preset.interrupts ?? []) {
+      addTarget(intr.playAudioId);
+    }
+
+    return used;
   }
 }

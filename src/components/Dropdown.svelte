@@ -59,14 +59,14 @@
   <button type="button" class="border dropdown-button" onmouseenter={updateDirection} onfocus={updateDirection}>
     <span class="dropdown-sizer">
       <span class="dropdown-text">{selectedLabel}</span>
-      {#each options as opt (opt.label)}
+      {#each options as opt, i (`${String(opt.value)}-${i}`)}
         <span class="dropdown-ghost" aria-hidden="true">{opt.label}</span>
       {/each}
     </span>
     <i>arrow_drop_down</i>
   </button>
   <menu class="dropdown-menu" class:open-up={openUpward}>
-    {#each options as opt (opt.label)}
+    {#each options as opt, i (`${String(opt.value)}-${i}`)}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <li class:active={opt.value === value} onclick={() => selectItem(opt.value)}>
@@ -140,8 +140,8 @@
   }
 
   .dropdown-menu.open-up {
-    bottom: calc(100% + 0.25rem) !important;
-    top: auto !important;
-    transform: none !important;
+    bottom: calc(100% + 0.25rem);
+    top: auto;
+    transform: none;
   }
 </style>

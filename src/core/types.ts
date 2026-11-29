@@ -99,6 +99,8 @@ export interface ActionStep {
   stepNo: number;
   /** 車載器上に表示するステップラベル */
   label: string;
+  /** 自動生成元の進行フェーズID（ランタイム参照用） */
+  phaseId?: string;
   /** 例外アクションの差し込み位置（-1: 始発の前, 0〜N: 指定停留所インデックスの直後） */
   insertAfterStopIdx?: number;
   /** ダイヤ表示の停留所インデックス指定、または "+1" で1つ進める */
