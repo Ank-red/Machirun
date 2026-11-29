@@ -30,8 +30,9 @@ function getGitChangelog(): CommitEntry[] {
       .filter(Boolean)
       .map((line) => {
         const [hash, date, subject, refs] = line.split("|");
+        // -pre.1 等が後ろに続くプレリリースタグは安定版セクションの区切りにしない
         const tagMatch = refs?.match(
-          /tag:\s*(?:app-v|v)?([0-9]+\.[0-9]+\.[0-9]+)/,
+          /tag:\s*(?:app-v|v)?([0-9]+\.[0-9]+\.[0-9]+)(?![0-9A-Za-z.-])/,
         );
         let isVersionCommit = /^[0-9]+\.[0-9]+\.[0-9]+$/.test(subject.trim());
         if (/^0.4.*/i.test(subject.trim())) isVersionCommit = false;
@@ -45,11 +46,17 @@ function getGitChangelog(): CommitEntry[] {
         };
       })
       .filter((entry) => {
-        const isDevCommit = /^dev(?:\([^)]+\))?\s*[:：]/i.test(
-          entry.subject.trim(),
+        const trimmed = entry.subject.trim();
+        const isDevCommit = /^dev(?:\([^)]+\))?\s*[:：]/i.test(trimmed);
+        const isPreReleaseCommit = /^[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.]+$/.test(
+          trimmed,
         );
-        const isBetaCommit = /^0.4.*/i.test(entry.subject.trim());
-        return !(isDevCommit || (isBetaCommit && !entry.versionTag));
+        const isBetaCommit = /^0.4.*/i.test(trimmed);
+        return !(
+          isDevCommit ||
+          isPreReleaseCommit ||
+          (isBetaCommit && !entry.versionTag)
+        );
       });
   } catch {
     return [];

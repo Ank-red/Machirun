@@ -135,7 +135,7 @@
           date: c.date,
           commits: [],
         };
-        const isVersionOnly = /^[0-9]+\.[0-9]+\.[0-9]+$/.test(c.subject.trim());
+        const isVersionOnly = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.]+)?$/.test(c.subject.trim());
         const isDevCommit = /^dev(?:\([^)]+\))?\s*[:：]/i.test(c.subject.trim());
         if (!isVersionOnly && !isDevCommit) {
           current.commits.push(c);
