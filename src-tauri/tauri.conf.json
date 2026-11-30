@@ -6,7 +6,7 @@
   "identifier": "city.machibayashi.machirun",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:5173/driver/",
+    "devUrl": "http://localhost:5173/",
     "beforeDevCommand": "bun dev",
     "beforeBuildCommand": "bun run fetch:ffmpeg && bun run build"
   },
@@ -19,7 +19,7 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": false,
-        "url": "index.html"
+        "url": "driver/index.html"
       }
     ],
     "security": {
@@ -57,15 +57,15 @@
     "linux": {
       "appimage": {
         "bundleMediaFramework": false,
-        "files": {}
+        "files": { }
       },
       "deb": {
-        "files": {},
+        "files": { },
         "desktopTemplate": "linux/machirun.desktop"
       },
       "rpm": {
         "epoch": 0,
-        "files": {},
+        "files": { },
         "release": "1",
         "desktopTemplate": "linux/machirun.desktop"
       }

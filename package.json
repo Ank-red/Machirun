@@ -38,7 +38,8 @@
     "release:minor": "bun run release.ts minor",
     "release:major": "bun run release.ts major",
     "release:pre": "bun run release.ts pre",
-    "live": "ffplay -rtsp_transport tcp rtsp://topaz.chat/live/"
+    "live": "ffplay -rtsp_transport tcp rtsp://topaz.chat/live/",
+    "tauri:build": "tauri build --bundles nsis --config \"{\\\"bundle\\\":{\\\"createUpdaterArtifacts\\\":false}}\""
   },
   "dependencies": {
     "@jsquash/avif": "^2.1.1",
