@@ -55,5 +55,5 @@
 
 ## 6. 設定ファイルとLinter運用
 
-- プロジェクトルートの設定ファイル乱立を防ぐため、`tsconfig.json` は単一ファイルに統合し、Biome (`biome`) および Stylelint (`stylelint`) のルール定義は `package.json` 内に統合する。
+- プロジェクトルートの設定ファイル乱立を防ぐため、`tsconfig.json` は単一ファイルに統合し、Biome の設定は `biome.json`、Stylelint (`stylelint`) のルール定義は `package.json` 内で管理する。
 - フォーマットやプロパティ順などの機械的な整形は自動フォーマッタ・Linterに委ね、コミット前に `bun run check` および `bun run lint` がエラーなく通過することを必須とする。
