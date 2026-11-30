@@ -21,6 +21,7 @@ const EXT_LANG_MAP: Record<string, string> = {
 /** 除外するファイル・ディレクトリパターン */
 const EXTRA_IGNORE = [
   ".vscode/",
+  "public/map/",
   "src-tauri/icons/",
   "src-tauri/capabilities/",
   "bun.lockb",
