@@ -18,7 +18,7 @@ bun run dev
 # デスクトップアプリ開発起動 (Tauri)
 bunx tauri dev
 
-# 型チェック & リント (ESLint / Stylelint)
+# 型チェック & リント (Biome / Stylelint)
 bun run check
 bun run lint
 
