@@ -107,7 +107,7 @@
           <div class="menu-trigger">
             <button
               type="button"
-              class="transparent small menu-root-btn"
+              class="surface small menu-root-btn"
               class:fill={isOpen}
               onclick={() => (openMenuName = isOpen ? null : menuName)}
               onmouseenter={() => {
@@ -121,7 +121,7 @@
               {#each entries as entry, idx (`${menuName}-${idx}`)}
                 {#each Object.entries(entry) as [rawKey, action] (rawKey)}
                   {#if isSeparator(rawKey)}
-                    <li class="menu-divider" ><hr /></li>
+                    <li class="menu-divider"><hr /></li>
                   {:else}
                     {@const parsed = parseMenuLabel(rawKey)}
                     {#if isSubmenu(action)}
@@ -135,7 +135,7 @@
                         <menu class="no-wrap submenu-panel">
                           {#each Object.entries(action) as [subKey, subFn] (subKey)}
                             {#if isSeparator(subKey)}
-                              <li class="menu-divider" ><hr /></li>
+                              <li class="menu-divider"><hr /></li>
                             {:else}
                               {@const subParsed = parseMenuLabel(subKey)}
                               <li onclick={() => runAction(subFn)}>
