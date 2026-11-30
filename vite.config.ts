@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import type { CommitEntry } from "./src/core/types";
 
@@ -62,6 +63,48 @@ function getGitChangelog(): CommitEntry[] {
   }
 }
 
+/**
+ * public/map/index.html にフルスクリーン表示用CSSを自動注入するプラグイン
+ * （元のGISファイルを一切書き換えずに dev / build 両方で適用する）
+ */
+function machirunMapPlugin(): Plugin {
+  const INJECT_STYLE = `<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+#map { width: 100vw !important; height: 100vh !important; }
+</style></head>`;
+
+  const patchHtml = (html: string): string =>
+    html.includes("</head>") ? html.replace("</head>", INJECT_STYLE) : html;
+
+  return {
+    name: "machirun-map-fullscreen",
+    // 開発サーバー (vite dev) 起動時
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split("?")[0];
+        if (url === "/map" || url === "/map/" || url === "/map/index.html") {
+          const mapHtmlPath = resolve(import.meta.dirname, "public/map/index.html");
+          if (existsSync(mapHtmlPath)) {
+            const html = patchHtml(readFileSync(mapHtmlPath, "utf-8"));
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.end(html);
+            return;
+          }
+        }
+        next();
+      });
+    },
+    // ビルド完了時 (dist/map/index.html を書き換え)
+    closeBundle() {
+      const distMapHtml = resolve(import.meta.dirname, "dist/map/index.html");
+      if (existsSync(distMapHtml)) {
+        const html = readFileSync(distMapHtml, "utf-8");
+        writeFileSync(distMapHtml, patchHtml(html), "utf-8");
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   const changelog = getGitChangelog();
 
@@ -92,6 +135,7 @@ export default defineConfig(() => {
       exclude: ["@jsquash/avif", "wasm-media-encoders"],
     },
     plugins: [
+      machirunMapPlugin(),
       {
         name: "html-transform",
         transformIndexHtml: {

@@ -3,5 +3,28 @@
   color-scheme: light dark;
 
   --font: "Noto Sans JP",
-  sans-serif;
+    sans-serif;
+}
+
+* {
+  scrollbar-color: rgb(128 128 128 / 35%) transparent;
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgb(128 128 128 / 35%);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(128 128 128 / 60%);
 }
