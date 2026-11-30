@@ -6,7 +6,7 @@
   "identifier": "city.machibayashi.machirun",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:5173/driver.html",
+    "devUrl": "http://localhost:5173/driver/",
     "beforeDevCommand": "bun dev",
     "beforeBuildCommand": "bun run fetch:ffmpeg && bun run build"
   },
@@ -19,7 +19,7 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": false,
-        "url": "driver.html"
+        "url": "index.html"
       }
     ],
     "security": {
