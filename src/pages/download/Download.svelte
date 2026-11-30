@@ -2,8 +2,8 @@
   // --- Imports ---
 
   import { onMount } from "svelte";
-  import Header from "./components/Header.svelte";
-  import type { ReleaseDownloadUrls } from "./core/types";
+  import Header from "../../components/Header.svelte";
+  import type { ReleaseDownloadUrls } from "../../core/types";
 
   // --- Constants ---
 
