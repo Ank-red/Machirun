@@ -1,6 +1,6 @@
 import "beercss";
 import "material-dynamic-colors";
-import "./main.scss";
+import "../../main.scss";
 import { mount } from "svelte";
 import DriverApp from "./Driver.svelte";
 

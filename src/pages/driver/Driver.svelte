@@ -4,26 +4,26 @@
   import { listen } from "@tauri-apps/api/event";
   import { onMount, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import Dropdown from "./components/Dropdown.svelte";
-  import FileButton from "./components/FileButton.svelte";
-  import Header from "./components/Header.svelte";
-  import { ArchiveService } from "./core/archive";
-  import { AudioPlayerService } from "./core/audioPlayer";
-  import { IS_TAURI, LcdSyncService } from "./core/lcdSync";
-  import { PresetService } from "./core/preset";
-  import { StreamService } from "./core/stream";
-  import { TimetableService } from "./core/timetable";
+  import Dropdown from "../../components/Dropdown.svelte";
+  import FileButton from "../../components/FileButton.svelte";
+  import Header from "../../components/Header.svelte";
+  import { ArchiveService } from "../../core/archive";
+  import { AudioPlayerService } from "../../core/audioPlayer";
+  import { IS_TAURI, LcdSyncService } from "../../core/lcdSync";
+  import { PresetService } from "../../core/preset";
+  import { StreamService } from "../../core/stream";
+  import { TimetableService } from "../../core/timetable";
   import type {
     AvailableUpdateInfo,
     LayerOperationValue,
     LoadedPresetItem,
     StreamSettings,
     StreamStatus,
-  } from "./core/types";
-  import { UpdaterService } from "./core/updater";
-  import EditorView from "./views/Editor.svelte";
-  import InfoView from "./views/Info.svelte";
-  import StarfView from "./views/Starf.svelte";
+  } from "../../core/types";
+  import { UpdaterService } from "../../core/updater";
+  import EditorView from "../../views/Editor.svelte";
+  import InfoView from "../../views/Info.svelte";
+  import StarfView from "../../views/Starf.svelte";
 
   // --- Constants & Services ---
 

@@ -1,6 +1,6 @@
 import "beercss";
 import "material-dynamic-colors";
-import "./main.scss";
+import "../main.scss";
 import { mount } from "svelte";
 import PassengerApp from "./Passenger.svelte";
 

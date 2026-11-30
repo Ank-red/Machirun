@@ -6,6 +6,74 @@ import { defineConfig, type Plugin } from "vite";
 import packageJson from "./package.json" with { type: "json" };
 import type { CommitEntry } from "./src/core/types";
 
+export default defineConfig(() => {
+  const changelog = getGitChangelog();
+
+  const appMeta: Record<string, string> = {
+    APP_TITLE: packageJson.appTitle || "UnknownAppName",
+    APP_VERSION: packageJson.version || "UnknownVersion",
+    APP_HOMEPAGE: packageJson.homepage || "",
+    APP_DESCRIPTION: packageJson.description || "",
+    APP_AUTHOR_NAME: packageJson.author?.name || "UnknownAuthor",
+    APP_AUTHOR_URL: packageJson.author?.url || "UnknownAuthor",
+    APP_REPOSITORY_URL: packageJson.repository?.url || "",
+  };
+
+  const isTauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
+
+  return {
+    root: resolve(import.meta.dirname, "src/pages"),
+    publicDir: resolve(import.meta.dirname, "public"),
+    define: {
+      __APP_TITLE__: JSON.stringify(appMeta.APP_TITLE),
+      __APP_VERSION__: JSON.stringify(appMeta.APP_VERSION),
+      __APP_HOMEPAGE__: JSON.stringify(appMeta.APP_HOMEPAGE),
+      __APP_DESCRIPTION__: JSON.stringify(appMeta.APP_DESCRIPTION),
+      __APP_AUTHOR_NAME__: JSON.stringify(appMeta.APP_AUTHOR_NAME),
+      __APP_AUTHOR_URL__: JSON.stringify(appMeta.APP_AUTHOR_URL),
+      __APP_REPOSITORY_URL__: JSON.stringify(appMeta.APP_REPOSITORY_URL),
+      __APP_CHANGELOG__: JSON.stringify(changelog),
+    },
+    optimizeDeps: {
+      exclude: ["@jsquash/avif", "wasm-media-encoders"],
+    },
+    plugins: [
+      machirunMapPlugin(),
+      {
+        name: "html-transform",
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html: string): string =>
+            html.replace(/\{(.*?)\}/g, (match, key) => appMeta[key] ?? match),
+        },
+      },
+      svelte({
+        compilerOptions: {
+          warningFilter: (warning) => !warning.code.startsWith("a11y_"),
+        },
+      }),
+    ],
+    build: {
+      outDir: resolve(import.meta.dirname, "dist"),
+      emptyOutDir: true,
+      rollupOptions: {
+        input: {
+          ...(isTauriBuild
+            ? { driver: resolve(import.meta.dirname, "src/pages/driver/index.html") }
+            : {}),
+          passenger: resolve(import.meta.dirname, "src/pages/index.html"),
+          download: resolve(import.meta.dirname, "src/pages/download/index.html"),
+        },
+        output: {
+          entryFileNames: "assets/[name].[hash].js",
+          chunkFileNames: "assets/[name].[hash].js",
+          assetFileNames: "assets/[name].[hash].[ext]",
+        },
+      },
+    },
+  };
+});
+
 /**
  * Gitのコミット履歴から変更履歴配列を生成する
  * @returns コミット情報の配列
@@ -78,11 +146,26 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 
   return {
     name: "machirun-map-fullscreen",
-    // 開発サーバー (vite dev) 起動時
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const url = req.url?.split("?")[0];
-        if (url === "/map" || url === "/map/" || url === "/map/index.html") {
+        const [url, query] = (req.url ?? "").split("?");
+
+        // 末尾スラッシュなしの場合、src/pages または public 配下に index.html があればリダイレクト
+        if (url && url !== "/" && !url.endsWith("/") && !url.includes(".")) {
+          const rel = url.replace(/^\/+/, "");
+          const pageHtml = resolve(import.meta.dirname, "src/pages", rel, "index.html");
+          const publicHtml = resolve(import.meta.dirname, "public", rel, "index.html");
+
+          if (existsSync(pageHtml) || existsSync(publicHtml)) {
+            res.statusCode = 302;
+            res.setHeader("Location", query ? `${url}/?${query}` : `${url}/`);
+            res.end();
+            return;
+          }
+        }
+
+        // /map/ のフルスクリーンCSS注入
+        if (url === "/map/" || url === "/map/index.html") {
           const mapHtmlPath = resolve(import.meta.dirname, "public/map/index.html");
           if (existsSync(mapHtmlPath)) {
             const html = patchHtml(readFileSync(mapHtmlPath, "utf-8"));
@@ -91,10 +174,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
             return;
           }
         }
+
         next();
       });
     },
-    // ビルド完了時 (dist/map/index.html を書き換え)
     closeBundle() {
       const distMapHtml = resolve(import.meta.dirname, "dist/map/index.html");
       if (existsSync(distMapHtml)) {
@@ -104,68 +187,3 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
     },
   };
 }
-
-export default defineConfig(() => {
-  const changelog = getGitChangelog();
-
-  const appMeta: Record<string, string> = {
-    APP_TITLE: packageJson.appTitle || "UnknownAppName",
-    APP_VERSION: packageJson.version || "UnknownVersion",
-    APP_HOMEPAGE: packageJson.homepage || "",
-    APP_DESCRIPTION: packageJson.description || "",
-    APP_AUTHOR_NAME: packageJson.author?.name || "UnknownAuthor",
-    APP_AUTHOR_URL: packageJson.author?.url || "UnknownAuthor",
-    APP_REPOSITORY_URL: packageJson.repository?.url || "",
-  };
-
-  const isTauriBuild = Boolean(process.env.TAURI_ENV_PLATFORM);
-
-  return {
-    define: {
-      __APP_TITLE__: JSON.stringify(appMeta.APP_TITLE),
-      __APP_VERSION__: JSON.stringify(appMeta.APP_VERSION),
-      __APP_HOMEPAGE__: JSON.stringify(appMeta.APP_HOMEPAGE),
-      __APP_DESCRIPTION__: JSON.stringify(appMeta.APP_DESCRIPTION),
-      __APP_AUTHOR_NAME__: JSON.stringify(appMeta.APP_AUTHOR_NAME),
-      __APP_AUTHOR_URL__: JSON.stringify(appMeta.APP_AUTHOR_URL),
-      __APP_REPOSITORY_URL__: JSON.stringify(appMeta.APP_REPOSITORY_URL),
-      __APP_CHANGELOG__: JSON.stringify(changelog),
-    },
-    optimizeDeps: {
-      exclude: ["@jsquash/avif", "wasm-media-encoders"],
-    },
-    plugins: [
-      machirunMapPlugin(),
-      {
-        name: "html-transform",
-        transformIndexHtml: {
-          order: "pre",
-          handler: (html: string): string =>
-            html.replace(/\{(.*?)\}/g, (match, key) => appMeta[key] ?? match),
-        },
-      },
-      svelte({
-        compilerOptions: {
-          warningFilter: (warning) => !warning.code.startsWith("a11y_"),
-        },
-      }),
-    ],
-    build: {
-      emptyOutDir: true,
-      rollupOptions: {
-        input: {
-          ...(isTauriBuild
-            ? { driver: resolve(import.meta.dirname, "driver.html") }
-            : {}),
-          passenger: resolve(import.meta.dirname, "index.html"),
-          download: resolve(import.meta.dirname, "download.html"),
-        },
-        output: {
-          entryFileNames: "assets/[name].[hash].js",
-          chunkFileNames: "assets/[name].[hash].js",
-          assetFileNames: "assets/[name].[hash].[ext]",
-        },
-      },
-    },
-  };
-});
