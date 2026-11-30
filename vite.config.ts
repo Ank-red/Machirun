@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import packageJson from "./package.json" with { type: "json" };
@@ -59,10 +59,18 @@ export default defineConfig(() => {
       rollupOptions: {
         input: {
           ...(isTauriBuild
-            ? { driver: resolve(import.meta.dirname, "src/pages/driver/index.html") }
+            ? {
+                driver: resolve(
+                  import.meta.dirname,
+                  "src/pages/driver/index.html",
+                ),
+              }
             : {}),
           passenger: resolve(import.meta.dirname, "src/pages/index.html"),
-          download: resolve(import.meta.dirname, "src/pages/download/index.html"),
+          download: resolve(
+            import.meta.dirname,
+            "src/pages/download/index.html",
+          ),
         },
         output: {
           entryFileNames: "assets/[name].[hash].js",
@@ -153,8 +161,18 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
         // 末尾スラッシュなしの場合、src/pages または public 配下に index.html があればリダイレクト
         if (url && url !== "/" && !url.endsWith("/") && !url.includes(".")) {
           const rel = url.replace(/^\/+/, "");
-          const pageHtml = resolve(import.meta.dirname, "src/pages", rel, "index.html");
-          const publicHtml = resolve(import.meta.dirname, "public", rel, "index.html");
+          const pageHtml = resolve(
+            import.meta.dirname,
+            "src/pages",
+            rel,
+            "index.html",
+          );
+          const publicHtml = resolve(
+            import.meta.dirname,
+            "public",
+            rel,
+            "index.html",
+          );
 
           if (existsSync(pageHtml) || existsSync(publicHtml)) {
             res.statusCode = 302;
@@ -166,7 +184,10 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 
         // /map/ のフルスクリーンCSS注入
         if (url === "/map/" || url === "/map/index.html") {
-          const mapHtmlPath = resolve(import.meta.dirname, "public/map/index.html");
+          const mapHtmlPath = resolve(
+            import.meta.dirname,
+            "public/map/index.html",
+          );
           if (existsSync(mapHtmlPath)) {
             const html = patchHtml(readFileSync(mapHtmlPath, "utf-8"));
             res.setHeader("Content-Type", "text/html; charset=utf-8");
