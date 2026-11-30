@@ -2,10 +2,10 @@
   // --- Imports ---
 
   import { listen } from "@tauri-apps/api/event";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import Dropdown from "../../components/Dropdown.svelte";
-  import FileButton from "../../components/FileButton.svelte";
   import Header from "../../components/Header.svelte";
   import { ArchiveService } from "../../core/archive";
   import { AudioPlayerService } from "../../core/audioPlayer";
@@ -330,25 +330,6 @@
     } finally {
       isLoadingPresets = false;
     }
-  }
-
-  /**
-   * ブラウザのFileListから `.mchrn` を追加読み込みする（Webフォールバック用）
-   * @param files 選択されたFileList
-   */
-  async function handleLoadPresetFiles(files: FileList): Promise<void> {
-    for (const file of Array.from(files)) {
-      try {
-        const loaded = await ArchiveService.importMchrn(file);
-        const id = crypto.randomUUID().slice(0, 8);
-        const savedSnapshot = ArchiveService.createSnapshot(loaded.preset, loaded.timetableCsv);
-        loadedPresets = [...loadedPresets, { id, fileName: file.name, savedSnapshot, ...loaded }];
-        if (!activePresetId) activePresetId = id;
-      } catch (err) {
-        console.error(`プリセット読込失敗 (${file.name}):`, err);
-      }
-    }
-    resetOperationState();
   }
 
   /**
@@ -733,7 +714,21 @@
   {/if}
 {/if}
 
-<Header title="Machirun">
+<Header
+  title="Machirun"
+  titleBarMenu={{
+    ファイル: [
+      { ":note_add: 新規": handleCreateNewPreset },
+      { "---": () => {} },
+      { ":folder_open: 追加読込": () => handleOpenNativeFiles(false) },
+      { ":save: 保存": () => handleSaveActivePreset(false) },
+      { ":save_as: 名前を付けて保存": () => handleSaveActivePreset(true) },
+      { "---": () => {} },
+      { ":close: 終了": () => getCurrentWindow().close() },
+    ],
+    ヘルプ: [{ ":info: Machirunについて": () => handleViewChange("info") }],
+  }}
+>
   <Dropdown
     value={currentView}
     onchange={handleViewChange}
@@ -806,20 +801,6 @@
   <button type="button" class="border circle" onclick={toggleMute} title={isMuted ? "ミュート解除" : "ミュート"}>
     <i>{isMuted ? "volume_off" : "volume_up"}</i>
   </button>
-  {#if IS_TAURI}
-    <button type="button" class="border" onclick={() => handleOpenNativeFiles(false)}>
-      <i>folder_open</i>
-      <span>mchrn追加読込</span>
-    </button>
-  {:else}
-    <FileButton
-      label="mchrn追加読込"
-      icon="folder_open"
-      accept=".mchrn,.zip"
-      multiple={true}
-      onselect={handleLoadPresetFiles}
-    />
-  {/if}
 </Header>
 
 <main class="responsive">
@@ -856,10 +837,7 @@
         bind:audioUrls={activeItem.audioUrls}
         isWide={isWide.current}
         {isMuted}
-        {isDirty}
         oncreate={handleCreateNewPreset}
-        onsave={() => handleSaveActivePreset(false)}
-        onsaveas={() => handleSaveActivePreset(true)}
         onimport={IS_TAURI ? () => handleOpenNativeFiles(true) : undefined}
       />
     {:else}

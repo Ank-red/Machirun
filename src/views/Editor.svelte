@@ -22,15 +22,12 @@
     audioBlobs = $bindable({}),
     audioUrls = $bindable({}),
     isMuted = false,
-    isDirty = false,
     isWide = true,
     leftPane = $bindable<Snippet | null>(null),
     rightPane = $bindable<Snippet | null>(null),
     leftOpen = $bindable(false),
     rightOpen = $bindable(false),
     oncreate,
-    onsave,
-    onsaveas,
     onimport,
   }: {
     preset: RoutePreset;
@@ -40,15 +37,12 @@
     audioBlobs: Record<string, Uint8Array>;
     audioUrls: Record<string, string>;
     isMuted?: boolean;
-    isDirty?: boolean;
     isWide?: boolean;
     leftPane?: Snippet | null;
     rightPane?: Snippet | null;
     leftOpen?: boolean;
     rightOpen?: boolean;
     oncreate?: () => void;
-    onsave?: () => void;
-    onsaveas?: () => void;
     onimport?: () => void;
   } = $props();
 
@@ -835,20 +829,6 @@
       <strong>{preset.meta.name}</strong>
     {/if}
   </div>
-
-  {#if onsave}
-    <button type="button" class={isDirty ? "primary small" : "border small"} onclick={onsave}>
-      <i>save</i>
-      <span>保存</span>
-    </button>
-  {/if}
-
-  {#if onsaveas}
-    <button type="button" class="border small" onclick={onsaveas}>
-      <i>save_as</i>
-      <span>別名保存</span>
-    </button>
-  {/if}
 
   <button type="button" class="transparent small" onclick={() => (settingsOpen = true)}>
     <i>tune</i>
