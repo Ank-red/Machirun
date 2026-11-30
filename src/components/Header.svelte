@@ -33,17 +33,11 @@
 </script>
 
 <!-- 共通アプリケーションヘッダー -->
-<header class="fixed transparent responsive" data-tauri-drag-region>
-  <nav class="toolbar elevate padding margin" data-tauri-drag-region>
-    <span class="large-text bold left-margin title-switch" data-tauri-drag-region>
-      <span>{title}</span>
-    </span>
-
-    {#if children}
-      {@render children()}
-    {/if}
-
-    {#if IS_TAURI}
+<header class="fixed transparent app-header">
+  <!-- 1段目: ウィンドウタイトルバー -->
+  {#if IS_TAURI}
+    <div class="titlebar padding" data-tauri-drag-region>
+      <span class="max"></span>
       <div class="window-controls">
         <button type="button" class="circle transparent small" onclick={minimizeWindow} title="最小化">
           <i>minimize</i>
@@ -55,11 +49,44 @@
           <i>close</i>
         </button>
       </div>
+    </div>
+  {/if}
+
+  <!-- 2段目: トップナビゲーション -->
+  <nav class="responsive toolbar elevate padding app-toolbar">
+    <span class="large-text bold left-margin title-switch">
+      <span>{title}</span>
+    </span>
+
+    {#if children}
+      {@render children()}
     {/if}
   </nav>
 </header>
 
 <style>
+  .app-header {
+    align-items: center;
+    block-size: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0;
+  }
+
+  .titlebar {
+    align-items: center;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .app-toolbar {
+    align-self: center;
+    max-inline-size: 75rem;
+    width: 100%;
+  }
+
   .title-switch {
     align-items: center;
     cursor: pointer;
@@ -76,7 +103,6 @@
     align-items: center;
     display: inline-flex;
     gap: 0.15rem;
-    margin-left: 0.25rem;
   }
 
   .close-btn:hover {
