@@ -52,7 +52,10 @@ async function main(): Promise<void> {
       throw new Error(`ダウンロード失敗: HTTP ${res.status}`);
     }
 
-    const archivePath = path.join(tempDir, isWindows ? "ffmpeg.zip" : "ffmpeg.tar.xz");
+    const archivePath = path.join(
+      tempDir,
+      isWindows ? "ffmpeg.zip" : "ffmpeg.tar.xz",
+    );
     await Bun.write(archivePath, await res.arrayBuffer());
 
     console.log("📦 アーカイブを展開中...");
@@ -61,7 +64,8 @@ async function main(): Promise<void> {
       await $`tar -xf ${archivePath} -C ${tempDir}`;
       const glob = new Bun.Glob("**/bin/ffmpeg.exe");
       const found = await Array.fromAsync(glob.scan({ cwd: tempDir }));
-      if (!found[0]) throw new Error("ffmpeg.exe がアーカイブ内に見つかりません");
+      if (!found[0])
+        throw new Error("ffmpeg.exe がアーカイブ内に見つかりません");
       await Bun.write(destPath, Bun.file(path.join(tempDir, found[0])));
     } else {
       await $`tar -xJf ${archivePath} -C ${tempDir}`;

@@ -1,0 +1,700 @@
+import { listen } from "@tauri-apps/api/event";
+import { ArchiveService } from "../core/archive";
+import { AudioPlayerService } from "../core/audioPlayer";
+import { LcdSyncService } from "../core/lcdSync";
+import { PresetService } from "../core/preset";
+import { StreamService } from "../core/stream";
+import { TimetableService } from "../core/timetable";
+import type {
+  ActionStep,
+  AvailableUpdateInfo,
+  BusTrip,
+  LayerOperationValue,
+  LoadedPresetItem,
+  RoutePreset,
+  StopSchedule,
+  StreamSettings,
+  StreamStatus,
+} from "../core/types";
+import { UpdaterService } from "../core/updater";
+
+/** 車載器アプリの表示ビュー種別 */
+export type DriverViewMode = "driver" | "editor" | "info";
+
+/**
+ * 車載器アプリケーション全体の状態管理・運行ロジック・Tauri連携を担うクラス
+ */
+export class DriverState {
+  /** 車載器運行用の音声プレイヤーインスタンス */
+  private readonly driverAudioPlayer = new AudioPlayerService();
+
+  // --- View & Preset Collection State ---
+
+  /** 現在選択されている画面ビュー */
+  currentView = $state<DriverViewMode>("driver");
+
+  /** 読み込み済みの `.mchrn` プリセット一覧 */
+  loadedPresets = $state<LoadedPresetItem[]>([]);
+
+  /** 現在アクティブなプリセットのID */
+  activePresetId = $state<string>("");
+
+  /** プリセットファイルの読み込み中フラグ */
+  isLoadingPresets = $state<boolean>(false);
+
+  /** 移動・削除により読み込めなかったファイル等の通知メッセージ */
+  missingFilesNotice = $state<string>("");
+
+  /** 利用可能なアップデート情報 */
+  availableUpdate = $state<AvailableUpdateInfo | null>(null);
+
+  /** アップデートのダウンロード・インストール進行中フラグ */
+  isUpdating = $state<boolean>(false);
+
+  /** アップデートのダウンロード進捗率 (0〜100) */
+  updateProgress = $state<number>(0);
+
+  // --- Driver Operation State ---
+
+  /** 選択中の運行便インデックス */
+  selectedTripIdx = $state<number>(0);
+
+  /** 現在の停留所インデックス */
+  currentStopIdx = $state<number>(0);
+
+  /** 現在のアクションステップインデックス（-1は運行準備中） */
+  currentActionIdx = $state<number>(-1);
+
+  /** OBS側で再生トリガーをかける音声ファイル名配列 */
+  currentPlayingAudioFiles = $state<string[]>([]);
+
+  /** OBS側の音声再生トリガー用カウンタ */
+  audioNonce = $state<number>(0);
+
+  /** 現在表示中のLCDグループ番号 */
+  activeLcdGroupNo = $state<string>("1");
+
+  /** 現在表示中のLCDスライドインデックス */
+  activeLcdSlideIdx = $state<number>(0);
+
+  /** 現在の各レイヤースロット番号マップ */
+  activeLayerIndices = $state<Record<string, LayerOperationValue>>({
+    stop: 0,
+    fare: 0,
+  });
+
+  /** 現在時刻 */
+  now = $state<Date>(new Date());
+
+  /** アプリ全体のミュート状態 */
+  isMuted = $state<boolean>(false);
+
+  /** 直接RTMP配信の設定 */
+  streamSettings = $state<StreamSettings>(StreamService.loadSettings());
+
+  /** 直接RTMP配信の稼働ステータス */
+  streamStatus = $state<StreamStatus>({
+    isStreaming: false,
+    rtmpUrl: "",
+    lastError: "",
+    ffmpegAvailable: false,
+  });
+
+  /** 配信開始・停止の切り替え中フラグ */
+  isTogglingStream = $state(false);
+
+  // --- Derived ---
+
+  /** 現在アクティブなプリセットアイテム */
+  readonly activeItem: LoadedPresetItem | null;
+
+  /** アクティブなプリセット構造 */
+  readonly preset: RoutePreset;
+
+  /** アクティブなダイヤグラムCSV文字列 */
+  readonly timetableCsv: string;
+
+  /** アクティブな画像バイナリマップ */
+  readonly imageBlobs: Record<string, Uint8Array>;
+
+  /** アクティブな音声バイナリマップ */
+  readonly audioBlobs: Record<string, Uint8Array>;
+
+  /** アクティブな音声Object URLマップ */
+  readonly audioUrls: Record<string, string>;
+
+  /** CSVから抽出されたマスター停留所リスト */
+  readonly masterStops: string[];
+
+  /** 停留所データと進行パターンから自動構築された実行用アクションステップ配列 */
+  readonly effectiveActions: ActionStep[];
+
+  /** 実行可能なアクションステップが存在するかどうか */
+  readonly hasPresetActions: boolean;
+
+  /** CSVからパースされた全運行便データ */
+  readonly rawTrips: BusTrip[];
+
+  /** 当日運行対象の便リスト */
+  readonly activeTrips: BusTrip[];
+
+  /** 現在選択されている便データ */
+  readonly currentTrip: BusTrip | null;
+
+  /** 現在表示中の停留所スケジュール */
+  readonly currentStop: StopSchedule | null;
+
+  /** 現在アクティブなプリセットに未保存の変更があるかどうか */
+  readonly isDirty: boolean;
+
+  constructor() {
+    this.activeItem = $derived(
+      this.loadedPresets.find((p) => p.id === this.activePresetId) ??
+        this.loadedPresets[0] ??
+        null,
+    );
+
+    this.preset = $derived(
+      this.activeItem?.preset ?? PresetService.createDefault(),
+    );
+
+    this.timetableCsv = $derived(this.activeItem?.timetableCsv ?? "");
+    this.imageBlobs = $derived(this.activeItem?.imageBlobs ?? {});
+    this.audioBlobs = $derived(this.activeItem?.audioBlobs ?? {});
+    this.audioUrls = $derived(this.activeItem?.audioUrls ?? {});
+
+    this.masterStops = $derived(
+      TimetableService.extractMasterStops(this.timetableCsv),
+    );
+
+    this.effectiveActions = $derived(
+      PresetService.buildEffectiveActions(this.preset, this.masterStops),
+    );
+
+    this.hasPresetActions = $derived(this.effectiveActions.length > 0);
+
+    this.rawTrips = $derived.by(() => {
+      try {
+        return TimetableService.parseOptDiaCsv(this.timetableCsv);
+      } catch (err) {
+        console.error("CSV Parse Error:", err);
+        return [];
+      }
+    });
+
+    this.activeTrips = $derived(
+      TimetableService.getTodayTrips(this.rawTrips, this.now),
+    );
+
+    this.currentTrip = $derived(this.activeTrips[this.selectedTripIdx] ?? null);
+
+    this.currentStop = $derived(
+      this.currentTrip?.stops[this.currentStopIdx] ?? null,
+    );
+
+    this.isDirty = $derived(
+      this.activeItem
+        ? ArchiveService.createSnapshot(
+            this.activeItem.preset,
+            this.activeItem.timetableCsv,
+          ) !== this.activeItem.savedSnapshot
+        : false,
+    );
+  }
+
+  // --- Lifecycle ---
+
+  /**
+   * 起動時のイベント監視・前回ファイル復元・タイマーを開始し、クリーンアップ関数を返す
+   */
+  mount(): () => void {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (this.activeItem) {
+          this.handleSaveActivePreset(e.shiftKey);
+        }
+        return;
+      }
+      if (
+        this.currentView === "driver" &&
+        (this.preset.interrupts ?? []).some(
+          (intr) => intr.shortcutKey === e.code,
+        )
+      ) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    UpdaterService.checkForUpdates().then((info) => {
+      this.availableUpdate = info;
+    });
+
+    const recentPaths = ArchiveService.loadRecentPaths();
+    if (recentPaths.length > 0) {
+      this.isLoadingPresets = true;
+      ArchiveService.readFilesByPaths(recentPaths)
+        .then(({ loaded, missing }) => {
+          this.registerRawFiles(loaded, false);
+          if (missing.length > 0) {
+            const names = missing
+              .map((p) => p.split(/[/\\]/).pop() ?? p)
+              .join(", ");
+            this.showNotice(
+              `移動または削除されたファイルをスキップしました: ${names}`,
+            );
+            ArchiveService.saveRecentPaths(
+              this.loadedPresets.map((p) => p.filePath),
+            );
+          }
+        })
+        .finally(() => {
+          this.isLoadingPresets = false;
+        });
+    }
+
+    const timer = setInterval(() => {
+      this.now = new Date();
+    }, 1000);
+
+    let unlistenKey: (() => void) | null = null;
+    listen<string>("global-key", (event) => {
+      if (this.currentView !== "driver") return;
+      if (event.payload === "ArrowRight") this.advanceStep();
+      else if (event.payload === "ArrowLeft") this.retreatStep();
+      else this.triggerInterruptByKey(event.payload);
+    }).then((fn) => {
+      unlistenKey = fn;
+    });
+
+    StreamService.getStatus().then((s) => {
+      this.streamStatus = s;
+    });
+
+    const streamPoll = setInterval(() => {
+      if (this.streamStatus.isStreaming) {
+        StreamService.getStatus().then((s) => {
+          if (!s.isStreaming && s.lastError) {
+            this.showNotice(`配信が停止しました: ${s.lastError}`);
+          }
+          this.streamStatus = s;
+        });
+      }
+    }, 3000);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      clearInterval(timer);
+      clearInterval(streamPoll);
+      unlistenKey?.();
+    };
+  }
+
+  /**
+   * 車載器モード中のLCD状態をRustサーバーへ同期する
+   */
+  syncLcdState(): void {
+    const isStandby = this.hasPresetActions && this.currentActionIdx === -1;
+
+    LcdSyncService.syncState({
+      preset: isStandby ? null : $state.snapshot(this.preset),
+      groupNo: this.activeLcdGroupNo,
+      slideIdx: this.activeLcdSlideIdx,
+      layerIndices: $state.snapshot(this.activeLayerIndices),
+      playingAudioFiles: isStandby
+        ? []
+        : $state.snapshot(this.currentPlayingAudioFiles),
+      audioNonce: isStandby ? 0 : this.audioNonce,
+    });
+  }
+
+  // --- Handlers & Methods ---
+
+  /**
+   * 通知スナックバーを一定時間表示する
+   */
+  showNotice(message: string): void {
+    this.missingFilesNotice = message;
+    setTimeout(() => {
+      if (this.missingFilesNotice === message) {
+        this.missingFilesNotice = "";
+      }
+    }, 5000);
+  }
+
+  /**
+   * 検出されたアップデートをダウンロードして適用する
+   */
+  async handleApplyUpdate(): Promise<void> {
+    if (!this.availableUpdate || this.isUpdating) return;
+    if (this.isDirty) {
+      const ok = await ArchiveService.confirmDiscardChanges(
+        "未保存の変更があります。アップデートを実行して再起動しますか？",
+      );
+      if (!ok) return;
+    }
+
+    this.isUpdating = true;
+    try {
+      await UpdaterService.downloadAndInstall((pct) => {
+        this.updateProgress = pct;
+      });
+    } catch (err) {
+      console.error("Update install failed:", err);
+      this.showNotice("アップデートの適用に失敗しました。");
+      this.isUpdating = false;
+    }
+  }
+
+  /**
+   * 新規の空プリセットを作成してアクティブにする
+   */
+  async handleCreateNewPreset(): Promise<void> {
+    if (this.isDirty) {
+      const ok = await ArchiveService.confirmDiscardChanges(
+        "現在のプリセットに未保存の変更があります。新規プリセットを作成しますか？",
+      );
+      if (!ok) return;
+    }
+
+    const presetData = PresetService.createDefault();
+    const id = crypto.randomUUID().slice(0, 8);
+    const savedSnapshot = ArchiveService.createSnapshot(presetData, "");
+
+    const newItem: LoadedPresetItem = {
+      id,
+      fileName: "新規プリセット.mchrn",
+      filePath: undefined,
+      savedSnapshot,
+      preset: presetData,
+      timetableCsv: "",
+      imageBlobs: {},
+      imageUrls: {},
+      audioBlobs: {},
+      audioUrls: {},
+    };
+
+    this.loadedPresets = [...this.loadedPresets, newItem];
+    this.activePresetId = id;
+    this.currentView = "editor";
+    this.resetOperationState();
+  }
+
+  /**
+   * 車載器の運行状態を初期（運行準備中）へリセットする
+   */
+  resetOperationState(): void {
+    this.driverAudioPlayer.stop();
+    this.selectedTripIdx = 0;
+    this.currentActionIdx = -1;
+    this.currentStopIdx = 0;
+    this.activeLcdGroupNo = Object.keys(this.preset.lcdGroups)[0] ?? "1";
+    this.activeLcdSlideIdx = 0;
+    this.activeLayerIndices = PresetService.createInitialLayerIndices(
+      this.preset,
+    );
+  }
+
+  /**
+   * Rustから受け取った生ファイル配列をプリセット一覧へ追加し、パス履歴を更新する
+   */
+  registerRawFiles(
+    rawFiles: { path: string; fileName: string; data: number[] }[],
+    replaceActive: boolean = false,
+  ): void {
+    if (rawFiles.length === 0) return;
+
+    for (const raw of rawFiles) {
+      try {
+        const loaded = ArchiveService.importFromBytes(new Uint8Array(raw.data));
+        const savedSnapshot = ArchiveService.createSnapshot(
+          loaded.preset,
+          loaded.timetableCsv,
+        );
+
+        if (replaceActive && this.activeItem) {
+          this.activeItem.fileName = raw.fileName;
+          this.activeItem.filePath = raw.path;
+          this.activeItem.preset = loaded.preset;
+          this.activeItem.timetableCsv = loaded.timetableCsv;
+          this.activeItem.imageBlobs = loaded.imageBlobs;
+          this.activeItem.imageUrls = loaded.imageUrls;
+          this.activeItem.audioBlobs = loaded.audioBlobs;
+          this.activeItem.audioUrls = loaded.audioUrls;
+          this.activeItem.savedSnapshot = savedSnapshot;
+        } else {
+          const existingIdx = this.loadedPresets.findIndex(
+            (p) => p.filePath && p.filePath === raw.path,
+          );
+          const id =
+            existingIdx >= 0
+              ? this.loadedPresets[existingIdx].id
+              : crypto.randomUUID().slice(0, 8);
+          const newItem: LoadedPresetItem = {
+            id,
+            fileName: raw.fileName,
+            filePath: raw.path,
+            savedSnapshot,
+            ...loaded,
+          };
+
+          if (existingIdx >= 0) {
+            this.loadedPresets[existingIdx] = newItem;
+          } else {
+            this.loadedPresets = [...this.loadedPresets, newItem];
+          }
+          if (!this.activePresetId) this.activePresetId = id;
+        }
+      } catch (err) {
+        console.error(`プリセット読込失敗 (${raw.fileName}):`, err);
+      }
+    }
+
+    ArchiveService.saveRecentPaths(this.loadedPresets.map((p) => p.filePath));
+    this.resetOperationState();
+  }
+
+  /**
+   * ネイティブダイアログを開いて `.mchrn` ファイルを読み込む
+   */
+  async handleOpenNativeFiles(replaceActive: boolean = false): Promise<void> {
+    if (replaceActive && this.isDirty) {
+      const ok = await ArchiveService.confirmDiscardChanges();
+      if (!ok) return;
+    }
+    this.isLoadingPresets = true;
+    try {
+      const rawFiles = await ArchiveService.openFilesNative();
+      this.registerRawFiles(rawFiles, replaceActive);
+    } finally {
+      this.isLoadingPresets = false;
+    }
+  }
+
+  /**
+   * 現在アクティブなプリセットを保存する
+   */
+  async handleSaveActivePreset(forceSaveAs: boolean = false): Promise<void> {
+    if (!this.activeItem) return;
+
+    const targetPath = forceSaveAs ? undefined : this.activeItem.filePath;
+    const savedPath = await ArchiveService.saveMchrn(
+      {
+        preset: this.activeItem.preset,
+        timetableCsv: this.activeItem.timetableCsv,
+        imageBlobs: this.activeItem.imageBlobs,
+        audioBlobs: this.activeItem.audioBlobs,
+      },
+      targetPath,
+    );
+
+    if (savedPath) {
+      this.activeItem.filePath = savedPath;
+      this.activeItem.fileName =
+        savedPath.split(/[/\\]/).pop() ?? this.activeItem.fileName;
+      this.activeItem.savedSnapshot = ArchiveService.createSnapshot(
+        this.activeItem.preset,
+        this.activeItem.timetableCsv,
+      );
+      ArchiveService.saveRecentPaths(this.loadedPresets.map((p) => p.filePath));
+    }
+  }
+
+  /**
+   * 画面ビュー切り替え時に未保存の変更があれば確認を行う
+   */
+  async handleViewChange(nextView: DriverViewMode): Promise<void> {
+    if (
+      this.currentView === "editor" &&
+      nextView !== "editor" &&
+      this.isDirty
+    ) {
+      const ok = await ArchiveService.confirmDiscardChanges(
+        "編集中のプリセットに保存されていない変更があります。このまま別画面へ切り替えますか？",
+      );
+      if (!ok) {
+        this.currentView = "editor";
+        return;
+      }
+    }
+    this.currentView = nextView;
+  }
+
+  /**
+   * アクティブプリセット切り替え時に未保存の変更があれば確認を行う
+   */
+  async handlePresetChange(nextId: string): Promise<void> {
+    if (this.isDirty && this.activeItem && nextId !== this.activeItem.id) {
+      const ok = await ArchiveService.confirmDiscardChanges(
+        "現在のプリセットに保存されていない変更があります。別のプリセットへ切り替えますか？",
+      );
+      if (!ok) {
+        this.activePresetId = this.activeItem.id;
+        return;
+      }
+    }
+    this.activePresetId = nextId;
+    this.resetOperationState();
+  }
+
+  /**
+   * ミュート状態を切り替える
+   */
+  toggleMute(): void {
+    this.isMuted = !this.isMuted;
+    this.driverAudioPlayer.setMuted(this.isMuted);
+  }
+
+  /**
+   * 音声スロット配列（および直接指定ID）から音声を再生し、OBS（Rustサーバー）へもトリガーを同期する
+   */
+  playStepAudio(playAudioSlots?: string[], directAudioId?: string): void {
+    const fileNames = this.driverAudioPlayer.playStepAudios(
+      this.preset,
+      this.audioUrls,
+      this.currentStopIdx,
+      playAudioSlots,
+      directAudioId,
+    );
+
+    if (fileNames.length > 0) {
+      this.currentPlayingAudioFiles = fileNames;
+      this.audioNonce++;
+      this.syncLcdState();
+    }
+  }
+
+  /**
+   * 指定インデックスのアクションステップ状態を適用する
+   */
+  applyStepAt(targetIdx: number, shouldPlayAudio: boolean): void {
+    if (this.effectiveActions.length === 0) return;
+
+    if (targetIdx < 0) {
+      this.currentActionIdx = -1;
+      const initial = PresetService.resolveStateUpTo(
+        this.preset,
+        -1,
+        Infinity,
+        this.effectiveActions,
+      );
+      this.currentStopIdx = initial.stopIndex;
+      this.activeLcdGroupNo = initial.lcdGroupNo;
+      this.activeLcdSlideIdx = 0;
+      this.activeLayerIndices = initial.layerIndices;
+      this.driverAudioPlayer.stop();
+      return;
+    }
+
+    const clampedIdx = Math.max(
+      0,
+      Math.min(targetIdx, this.effectiveActions.length - 1),
+    );
+    this.currentActionIdx = clampedIdx;
+
+    const maxStopIdx = Math.max(0, (this.currentTrip?.stops.length ?? 1) - 1);
+    const resolved = PresetService.resolveStateUpTo(
+      this.preset,
+      clampedIdx,
+      maxStopIdx,
+      this.effectiveActions,
+    );
+
+    this.currentStopIdx = resolved.stopIndex;
+    if (this.activeLcdGroupNo !== resolved.lcdGroupNo) {
+      this.activeLcdGroupNo = resolved.lcdGroupNo;
+      this.activeLcdSlideIdx = 0;
+    }
+    this.activeLayerIndices = resolved.layerIndices;
+
+    if (shouldPlayAudio) {
+      const step = this.effectiveActions[clampedIdx];
+      this.playStepAudio(step?.playAudioSlots, step?.playAudioId);
+    } else {
+      this.driverAudioPlayer.stop();
+    }
+  }
+
+  /**
+   * アクションステップを1つ進める
+   */
+  advanceStep(): void {
+    if (!this.currentTrip || !this.hasPresetActions) return;
+    if (this.currentActionIdx < this.effectiveActions.length - 1) {
+      this.applyStepAt(this.currentActionIdx + 1, true);
+    }
+  }
+
+  /**
+   * アクションステップを1つ戻す（音声は鳴らさない）
+   */
+  retreatStep(): void {
+    if (!this.hasPresetActions) return;
+    if (this.currentActionIdx > -1) {
+      this.applyStepAt(this.currentActionIdx - 1, false);
+    }
+  }
+
+  /**
+   * ショートカットキーに対応する割り込みアクションを実行する
+   */
+  triggerInterruptByKey(keyCode: string): void {
+    if (!this.currentTrip || this.currentActionIdx < 0) return;
+    const matched = (this.preset.interrupts ?? []).filter(
+      (intr) => intr.shortcutKey === keyCode,
+    );
+    if (matched.length === 0) return;
+
+    for (const intr of matched) {
+      if (intr.lcdGroupNo !== undefined) {
+        const nextGroupNo = String(intr.lcdGroupNo);
+        if (this.activeLcdGroupNo !== nextGroupNo) {
+          this.activeLcdGroupNo = nextGroupNo;
+          this.activeLcdSlideIdx = 0;
+        }
+      }
+      this.playStepAudio(intr.playAudioSlots, intr.playAudioId);
+    }
+  }
+
+  /**
+   * 配信設定を保存する
+   */
+  handleSaveStreamSettings(): void {
+    StreamService.saveSettings(this.streamSettings);
+  }
+
+  /**
+   * 直接RTMP配信を開始または停止する
+   */
+  async handleToggleStream(): Promise<void> {
+    if (this.isTogglingStream) return;
+    this.isTogglingStream = true;
+    try {
+      if (this.streamStatus.isStreaming) {
+        this.streamStatus = await StreamService.stop();
+      } else {
+        StreamService.saveSettings(this.streamSettings);
+        this.streamStatus = await StreamService.start(this.streamSettings);
+        this.showNotice(
+          "配信を開始しました。視聴URLをVRChatの動画プレイヤーに貼り付けてください。",
+        );
+      }
+    } catch (err) {
+      this.showNotice(`配信エラー: ${String(err)}`);
+      this.streamStatus = await StreamService.getStatus();
+    } finally {
+      this.isTogglingStream = false;
+    }
+  }
+
+  /**
+   * VRChat動画プレイヤー用の視聴URLをクリップボードへコピーする
+   */
+  async handleCopyWatchUrl(): Promise<void> {
+    const url = StreamService.buildWatchUrl(this.streamSettings);
+    await navigator.clipboard.writeText(url);
+    this.showNotice("VRChat視聴用URLをコピーしました");
+  }
+}

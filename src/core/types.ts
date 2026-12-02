@@ -231,8 +231,6 @@ export interface LcdSyncPayload {
   groupNo: string;
   slideIdx: number;
   layerIndices: Record<string, LayerOperationValue>;
-  imageBlobs: Record<string, Uint8Array>;
-  playingAudioFile?: string;
   playingAudioFiles?: string[];
   audioNonce?: number;
 }

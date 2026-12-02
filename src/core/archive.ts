@@ -178,7 +178,6 @@ export class ArchiveService {
    * @param dirty 未保存の変更がある場合はtrue
    */
   static async syncUnsavedState(dirty: boolean): Promise<void> {
-    if (!("__TAURI_INTERNALS__" in window)) return;
     try {
       await invoke("set_unsaved_changes", { dirty });
     } catch (err) {
@@ -218,10 +217,7 @@ export class ArchiveService {
   static async confirmDiscardChanges(
     message: string = "保存されていない変更があります。破棄して移動しますか？",
   ): Promise<boolean> {
-    if ("__TAURI_INTERNALS__" in window) {
-      return invoke<boolean>("confirm_unsaved_dialog", { message });
-    }
-    return window.confirm(message);
+    return invoke<boolean>("confirm_unsaved_dialog", { message });
   }
 
   /**
@@ -253,7 +249,6 @@ export class ArchiveService {
    * @returns 読み込まれた生ファイルデータの配列
    */
   static async openFilesNative(): Promise<RawFilePayload[]> {
-    if (!("__TAURI_INTERNALS__" in window)) return [];
     const defaultDir = ArchiveService.getLastDirectory();
     return invoke<RawFilePayload[]>("open_mchrn_files_dialog", { defaultDir });
   }
@@ -264,7 +259,7 @@ export class ArchiveService {
    * @returns 読み込めたファイル配列と、移動・削除されたパス配列
    */
   static async readFilesByPaths(paths: string[]): Promise<StartupLoadPayload> {
-    if (!("__TAURI_INTERNALS__" in window) || paths.length === 0) {
+    if (paths.length === 0) {
       return { loaded: [], missing: [] };
     }
     return invoke<StartupLoadPayload>("read_mchrn_files_by_paths", { paths });
@@ -302,48 +297,36 @@ export class ArchiveService {
     const zippedBytes = zipSync(files);
     const defaultName = `${data.preset.meta.name || "preset"}.mchrn`;
 
-    if ("__TAURI_INTERNALS__" in window) {
-      const byteArray = Array.from(zippedBytes);
+    const byteArray = Array.from(zippedBytes);
 
-      if (targetPath) {
-        try {
-          const saved = await invoke<string>("write_mchrn_file_direct", {
-            path: targetPath,
-            data: byteArray,
-          });
-          ArchiveService.rememberDirectoryFromFile(saved);
-          return saved;
-        } catch (err) {
-          console.warn(
-            "Direct write failed, falling back to Save As dialog:",
-            err,
-          );
-        }
-      }
-
+    if (targetPath) {
       try {
-        const saved = await invoke<string>("save_mchrn_file", {
-          defaultName,
-          defaultDir: ArchiveService.getLastDirectory(),
+        const saved = await invoke<string>("write_mchrn_file_direct", {
+          path: targetPath,
           data: byteArray,
         });
         ArchiveService.rememberDirectoryFromFile(saved);
         return saved;
       } catch (err) {
-        if (err !== "Cancelled") console.error("Save failed:", err);
-        return null;
+        console.warn(
+          "Direct write failed, falling back to Save As dialog:",
+          err,
+        );
       }
     }
 
-    const url = URL.createObjectURL(
-      ArchiveService.toBlob(zippedBytes, "application/octet-stream"),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = defaultName;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    return defaultName;
+    try {
+      const saved = await invoke<string>("save_mchrn_file", {
+        defaultName,
+        defaultDir: ArchiveService.getLastDirectory(),
+        data: byteArray,
+      });
+      ArchiveService.rememberDirectoryFromFile(saved);
+      return saved;
+    } catch (err) {
+      if (err !== "Cancelled") console.error("Save failed:", err);
+      return null;
+    }
   }
 
   /**
@@ -398,15 +381,5 @@ export class ArchiveService {
       audioBlobs,
       audioUrls,
     };
-  }
-
-  /**
-   * ブラウザの File オブジェクトからアーカイブを展開する
-   * @param file 読み込むアーカイブファイル
-   * @returns 展開されたプリセット・CSV・バイナリ・Object URL一式
-   */
-  static async importMchrn(file: File): Promise<LoadedArchive> {
-    const buffer = new Uint8Array(await file.arrayBuffer());
-    return ArchiveService.importFromBytes(buffer);
   }
 }

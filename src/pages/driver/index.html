@@ -1,49 +1,64 @@
 <!doctype html>
 <html lang="ja">
+  <head>
+    <!-- META -->
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta
+      http-equiv="Cache-Control"
+      content="no-cache, no-store, must-revalidate"
+    />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <!-- OGP -->
+    <meta property="og:title" content="{APP_TITLE} Driver" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{APP_HOMEPAGE}" />
+    <meta property="og:image" content="{APP_HOMEPAGE}/icon.png" />
+    <meta property="og:site_name" content="{APP_TITLE} Driver" />
+    <meta property="og:description" content="{APP_DESCRIPTION}" />
+    <meta property="og:locale" content="ja" />
+    <!-- フォント -->
+    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+    <link
+      rel="preconnect"
+      crossorigin="anonymous"
+      href="https://fonts.googleapis.com"
+    />
+    <link
+      rel="preconnect"
+      crossorigin="anonymous"
+      href="https://fonts.gstatic.com"
+    />
+    <link
+      rel="stylesheet"
+      crossorigin="anonymous"
+      href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Noto+Sans+JP:wght@100..900&display=swap"
+    />
+    <!-- TITLE -->
+    <title>{APP_TITLE} Driver - {APP_VERSION}</title>
+    <script>
+      // すでに登録されているService Workerをすべて取得して解除する
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then((registrations) => {
+          for (let i = 0; i < registrations.length; i++) {
+            registrations[i].unregister().then((boolean) => {
+              if (boolean) {
+                console.log("Service Workerの解除に成功しました");
+              }
+            });
+          }
+        });
+      }
+    </script>
+  </head>
 
-<head>
-  <!-- META -->
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-  <meta http-equiv="Pragma" content="no-cache" />
-  <meta http-equiv="Expires" content="0" />
-  <!-- OGP -->
-  <meta property="og:title" content="{APP_TITLE} Driver">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="{APP_HOMEPAGE}">
-  <meta property="og:image" content="{APP_HOMEPAGE}/icon.png">
-  <meta property="og:site_name" content="{APP_TITLE} Driver">
-  <meta property="og:description" content="{APP_DESCRIPTION}">
-  <meta property="og:locale" content="ja">
-  <!-- フォント -->
-  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-  <link rel="dns-prefetch" href="https://fonts.gstatic.com">
-  <link rel="preconnect" crossorigin="anonymous" href="https://fonts.googleapis.com">
-  <link rel="preconnect" crossorigin="anonymous" href="https://fonts.gstatic.com">
-  <link rel="stylesheet" crossorigin="anonymous"
-    href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&family=Noto+Sans+JP:wght@100..900&display=swap">
-  <!-- TITLE -->
-  <title>{APP_TITLE} Driver - {APP_VERSION}</title>
-  <script>
-    // すでに登録されているService Workerをすべて取得して解除する
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then((registrations) => {
-        for (let i = 0; i < registrations.length; i++) {
-          registrations[i].unregister().then((boolean) => {
-            if (boolean) {
-              console.log('Service Workerの解除に成功しました');
-            }
-          });
-        }
-      });
-    }
-  </script>
-</head>
-
-<body class="dark">
-  <div id="app"></div>
-  <script type="module" src="./driver.ts"></script>
-</body>
-
+  <body class="dark">
+    <div id="app"></div>
+    <script type="module" src="./driver.ts"></script>
+  </body>
 </html>

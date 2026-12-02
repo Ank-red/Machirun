@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { LcdSyncPayload } from "./types";
 
-/** Tauriデスクトップ環境で動作しているかどうかの判定フラグ */
+/** Tauriデスクトップ環境で動作しているかどうかの判定フラグ（Header.svelte共用） */
 export const IS_TAURI = "__TAURI_INTERNALS__" in window;
 
 /** ブラウザ間・PassengerApp連携用のBroadcastChannel名（将来拡張用） */
@@ -21,8 +21,6 @@ export class LcdSyncService {
   static async registerImageBlobs(
     imageBlobs: Record<string, Uint8Array>,
   ): Promise<void> {
-    if (!IS_TAURI) return;
-
     const blobs: Record<string, number[]> = {};
     for (const [name, bytes] of Object.entries(imageBlobs)) {
       blobs[name] = Array.from(bytes);
@@ -42,8 +40,6 @@ export class LcdSyncService {
   static async registerAudioBlobs(
     audioBlobs: Record<string, Uint8Array>,
   ): Promise<void> {
-    if (!IS_TAURI) return;
-
     const blobs: Record<string, number[]> = {};
     for (const [name, bytes] of Object.entries(audioBlobs)) {
       blobs[name] = Array.from(bytes);
@@ -61,18 +57,13 @@ export class LcdSyncService {
    * @param payload 同期するLCD状態ペイロード
    */
   static async syncState(payload: LcdSyncPayload): Promise<void> {
-    if (!IS_TAURI) return;
-
     try {
       await invoke("sync_lcd_to_rust", {
         state: {
-          preset: payload.preset
-            ? JSON.parse(JSON.stringify(payload.preset))
-            : null,
+          preset: payload.preset ? structuredClone(payload.preset) : null,
           group_no: String(payload.groupNo),
           slide_idx: Number(payload.slideIdx),
-          layer_indices: JSON.parse(JSON.stringify(payload.layerIndices)),
-          playing_audio_file: payload.playingAudioFile ?? "",
+          layer_indices: structuredClone(payload.layerIndices),
           playing_audio_files: payload.playingAudioFiles ?? [],
           audio_nonce: payload.audioNonce ?? 0,
         },

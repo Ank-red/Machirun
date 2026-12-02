@@ -77,7 +77,9 @@
     return raw.trim() === "---";
   }
 
-  function isSubmenu(action: MenuAction): action is Record<string, CallableFunction> {
+  function isSubmenu(
+    action: MenuAction,
+  ): action is Record<string, CallableFunction> {
     return typeof action === "object" && action !== null;
   }
 
@@ -140,7 +142,8 @@
                               {@const subParsed = parseMenuLabel(subKey)}
                               <li onclick={() => runAction(subFn)}>
                                 <span class="menu-icon-slot">
-                                  {#if subParsed.icon}<i>{subParsed.icon}</i>{/if}
+                                  {#if subParsed.icon}<i>{subParsed.icon}</i
+                                    >{/if}
                                 </span>
                                 <span>{subParsed.label}</span>
                               </li>
@@ -166,13 +169,28 @@
 
       <!-- 右側: ウィンドウ操作 -->
       <div class="window-controls">
-        <button type="button" class="circle transparent small" onclick={minimizeWindow} title="最小化">
+        <button
+          type="button"
+          class="circle transparent small"
+          onclick={minimizeWindow}
+          title="最小化"
+        >
           <i>minimize</i>
         </button>
-        <button type="button" class="circle transparent small" onclick={toggleMaximizeWindow} title="最大化 / 元に戻す">
+        <button
+          type="button"
+          class="circle transparent small"
+          onclick={toggleMaximizeWindow}
+          title="最大化 / 元に戻す"
+        >
           <i>crop_square</i>
         </button>
-        <button type="button" class="circle transparent small close-btn" onclick={closeWindow} title="閉じる">
+        <button
+          type="button"
+          class="circle transparent small close-btn"
+          onclick={closeWindow}
+          title="閉じる"
+        >
           <i>close</i>
         </button>
       </div>

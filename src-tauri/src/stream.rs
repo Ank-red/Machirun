@@ -479,13 +479,7 @@ pub fn on_state_synced(state: &LcdServerState) {
         rebuild_frame_from_state(&state_clone);
     });
 
-    let playing_files: Vec<String> = if !state.playing_audio_files.is_empty() {
-        state.playing_audio_files.clone()
-    } else if !state.playing_audio_file.is_empty() {
-        vec![state.playing_audio_file.clone()]
-    } else {
-        Vec::new()
-    };
+    let playing_files = state.playing_audio_files.clone();
 
     if !playing_files.is_empty() && state.audio_nonce > 0 {
         let prev = LAST_STREAM_AUDIO_NONCE.swap(state.audio_nonce, Ordering::SeqCst);

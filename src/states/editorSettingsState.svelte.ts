@@ -1,0 +1,379 @@
+import { PresetService } from "../core/preset";
+import type { RoutePreset } from "../core/types";
+
+/** 設定モーダル内のタブ種別 */
+export type SettingsTab =
+  "general" | "lcd" | "slots" | "audioGroups" | "phases" | "actions";
+
+/** EditorSettingsState 初期化時に親から受け取る依存コールバック */
+export interface EditorSettingsDeps {
+  getPreset: () => RoutePreset;
+  getMasterStops: () => string[];
+  onRegisterAudio: (file: File) => Promise<string | null>;
+  onPruneImages: () => void;
+  onPruneAudios: () => void;
+}
+
+/**
+ * プリセット詳細設定モーダルの状態管理・編集ハンドラを担うクラス
+ */
+export class EditorSettingsState {
+  /** 割り込みアクションで選択可能なショートカットキー一覧 */
+  readonly shortcutKeyOptions = [
+    { value: "Space", label: "Space" },
+    { value: "Enter", label: "Enter" },
+    { value: "Digit1", label: "1" },
+    { value: "Digit2", label: "2" },
+    { value: "Digit3", label: "3" },
+    { value: "Digit4", label: "4" },
+    { value: "Digit5", label: "5" },
+    { value: "Digit6", label: "6" },
+    { value: "Digit7", label: "7" },
+    { value: "Digit8", label: "8" },
+    { value: "Digit9", label: "9" },
+  ];
+
+  /** 現在開いている設定タブ */
+  activeTab = $state<SettingsTab>("general");
+
+  /** 新規画像レイヤースロット名入力値 */
+  newLayerName = $state("");
+
+  /** 新規音声スロット名入力値 */
+  newAudioSlotName = $state("");
+
+  /** 音声グループへの既存音声追加用一時選択マップ */
+  pendingGroupAudioId = $state<Record<string, string>>({});
+
+  private readonly deps: EditorSettingsDeps;
+
+  /** LCDグループ選択用のドロップダウン選択肢 */
+  readonly lcdGroupOptions: { value: string; label: string }[];
+
+  /** 登録済み画像のドロップダウン選択肢 */
+  readonly imageOptions: { value: string; label: string }[];
+
+  /** 単体音声のみのドロップダウン選択肢（音声グループ構成用） */
+  readonly singleAudioOptions: { value: string; label: string }[];
+
+  /** 音声・音声グループのドロップダウン選択肢 */
+  readonly audioTargetOptions: { value: string; label: string }[];
+
+  /** 例外ステップ差し込み位置の選択肢 */
+  readonly insertPositionOptions: { value: string; label: string }[];
+
+  constructor(deps: EditorSettingsDeps) {
+    this.deps = deps;
+
+    this.lcdGroupOptions = $derived([
+      { value: "", label: "（変更なし）" },
+      ...Object.entries(this.deps.getPreset().lcdGroups).map(([no, grp]) => ({
+        value: no,
+        label: `#${no} ${grp.name}`,
+      })),
+    ]);
+
+    this.imageOptions = $derived([
+      { value: "", label: "（なし）" },
+      ...Object.entries(this.deps.getPreset().images).map(([id, asset]) => ({
+        value: id,
+        label: asset.originalName,
+      })),
+    ]);
+
+    this.singleAudioOptions = $derived([
+      { value: "", label: "（音声を選択）" },
+      ...Object.entries(this.deps.getPreset().audios).map(([id, asset]) => ({
+        value: id,
+        label: asset.originalName,
+      })),
+    ]);
+
+    this.audioTargetOptions = $derived([
+      { value: "", label: "（なし）" },
+      ...Object.entries(this.deps.getPreset().audioGroups ?? {}).map(
+        ([no, grp]) => ({
+          value: `group:${no}`,
+          label: `[グループ #${no}] ${grp.name}`,
+        }),
+      ),
+      ...Object.entries(this.deps.getPreset().audios).map(([id, asset]) => ({
+        value: id,
+        label: asset.originalName,
+      })),
+    ]);
+
+    this.insertPositionOptions = $derived([
+      { value: "-1", label: "始発の前（運行開始直後）" },
+      ...this.deps.getMasterStops().map((name, idx) => ({
+        value: String(idx),
+        label: `#${idx + 1} ${name} の直後`,
+      })),
+    ]);
+  }
+
+  /**
+   * タブを切り替える
+   */
+  selectTab(e: MouseEvent, tab: SettingsTab): void {
+    e.preventDefault();
+    this.activeTab = tab;
+  }
+
+  // --- LCD Group Handlers ---
+
+  /**
+   * 新規LCDグループを追加する
+   */
+  addLcdGroup(): void {
+    const preset = this.deps.getPreset();
+    const nextNo = PresetService.getNextGroupNumber(preset.lcdGroups);
+    preset.lcdGroups[nextNo] = {
+      name: `LCDグループ ${nextNo}`,
+      loop: true,
+      slides: [
+        {
+          baseImageId: "",
+          durationSec: 8,
+          visibleLayers: Object.keys(preset.layerSlots),
+        },
+      ],
+    };
+  }
+
+  /**
+   * 指定したLCDグループを削除する（最低1グループは残す）
+   */
+  removeLcdGroup(groupNo: string): void {
+    const preset = this.deps.getPreset();
+    if (Object.keys(preset.lcdGroups).length <= 1) return;
+    PresetService.removeLcdGroup(preset, groupNo);
+    this.deps.onPruneImages();
+  }
+
+  // --- Slot Handlers ---
+
+  /**
+   * 新規画像レイヤースロットを追加する
+   */
+  addLayerSlot(): void {
+    const preset = this.deps.getPreset();
+    const label =
+      this.newLayerName.trim() ||
+      `レイヤー ${Object.keys(preset.layerSlots).length + 1}`;
+    const key = `layer_${crypto.randomUUID().slice(0, 6)}`;
+    preset.layerSlots[key] = {
+      name: label,
+      linkedToCsvStop: true,
+      defaultItemId: "",
+      items: {},
+    };
+    this.newLayerName = "";
+  }
+
+  /**
+   * 指定した画像レイヤースロットを削除する
+   */
+  removeLayerSlot(slotKey: string): void {
+    PresetService.removeLayerSlot(this.deps.getPreset(), slotKey);
+    this.deps.onPruneImages();
+  }
+
+  /**
+   * 新規音声スロットを追加する
+   */
+  addAudioSlot(): void {
+    const preset = this.deps.getPreset();
+    const label =
+      this.newAudioSlotName.trim() ||
+      `音声枠 ${Object.keys(preset.audioSlots).length + 1}`;
+    const key = `audio_${crypto.randomUUID().slice(0, 6)}`;
+    preset.audioSlots[key] = {
+      name: label,
+      linkedToCsvStop: true,
+      inheritPrevious: false,
+      defaultItemId: "",
+      items: {},
+    };
+    this.newAudioSlotName = "";
+  }
+
+  /**
+   * 指定した音声スロットを削除する
+   */
+  removeAudioSlot(slotKey: string): void {
+    PresetService.removeAudioSlot(this.deps.getPreset(), slotKey);
+    this.deps.onPruneAudios();
+  }
+
+  // --- Audio Group Handlers ---
+
+  /**
+   * 新規音声グループを追加する
+   */
+  addAudioGroup(): void {
+    const preset = this.deps.getPreset();
+    if (!preset.audioGroups) preset.audioGroups = {};
+    const nextNo = PresetService.getNextGroupNumber(preset.audioGroups);
+    preset.audioGroups[nextNo] = {
+      name: `音声グループ ${nextNo}`,
+      audioIds: [],
+    };
+  }
+
+  /**
+   * 指定した音声グループを削除する
+   */
+  removeAudioGroup(groupNo: string): void {
+    PresetService.removeAudioGroup(this.deps.getPreset(), groupNo);
+    this.deps.onPruneAudios();
+  }
+
+  /**
+   * 音声グループに既存の音声IDを末尾追加する
+   */
+  appendExistingAudioToGroup(groupNo: string): void {
+    const audioId = this.pendingGroupAudioId[groupNo];
+    const grp = this.deps.getPreset().audioGroups?.[groupNo];
+    if (!audioId || !grp) return;
+    grp.audioIds = [...grp.audioIds, audioId];
+    this.pendingGroupAudioId[groupNo] = "";
+  }
+
+  /**
+   * ファイルから新規音声を登録して音声グループの末尾へ追加する
+   */
+  async appendFileAudioToGroup(
+    groupNo: string,
+    files: FileList,
+  ): Promise<void> {
+    const grp = this.deps.getPreset().audioGroups?.[groupNo];
+    if (!grp) return;
+    for (const file of Array.from(files)) {
+      const hashId = await this.deps.onRegisterAudio(file);
+      if (hashId) {
+        grp.audioIds = [...grp.audioIds, hashId];
+      }
+    }
+  }
+
+  /**
+   * 音声グループ内の音声順序を上下に移動する
+   */
+  moveGroupAudio(groupNo: string, idx: number, direction: -1 | 1): void {
+    const grp = this.deps.getPreset().audioGroups?.[groupNo];
+    if (!grp) return;
+    const target = idx + direction;
+    if (target < 0 || target >= grp.audioIds.length) return;
+    const next = [...grp.audioIds];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    grp.audioIds = next;
+  }
+
+  /**
+   * 音声グループから指定位置の音声を除外する
+   */
+  removeGroupAudioAt(groupNo: string, idx: number): void {
+    const grp = this.deps.getPreset().audioGroups?.[groupNo];
+    if (!grp) return;
+    grp.audioIds = grp.audioIds.filter((_, i) => i !== idx);
+    this.deps.onPruneAudios();
+  }
+
+  // --- Progression Phase Handlers ---
+
+  /**
+   * 進行フェーズへ新規フェーズを追加する
+   */
+  addPhase(): void {
+    this.deps.getPreset().progressionPhases.push({
+      id: `phase_${crypto.randomUUID().slice(0, 6)}`,
+      label: "新規フェーズ",
+      lcdGroupNo: undefined,
+      playAudioSlots: [],
+      applyAtFirstStop: true,
+      applyAtMiddleStops: true,
+      applyAtLastStop: true,
+    });
+  }
+
+  /**
+   * 進行フェーズの並び順を上下に移動する
+   */
+  movePhase(idx: number, direction: -1 | 1): void {
+    const phases = this.deps.getPreset().progressionPhases;
+    const target = idx + direction;
+    if (target < 0 || target >= phases.length) return;
+    const temp = phases[idx];
+    phases[idx] = phases[target];
+    phases[target] = temp;
+  }
+
+  /**
+   * 進行フェーズを削除する（最低1件は残す）
+   */
+  removePhase(idx: number): void {
+    const preset = this.deps.getPreset();
+    if (preset.progressionPhases.length <= 1) return;
+    const targetId = preset.progressionPhases[idx]?.id;
+    preset.progressionPhases.splice(idx, 1);
+    if (targetId && preset.stopLcdOverrides) {
+      for (const map of Object.values(preset.stopLcdOverrides)) {
+        delete map[targetId];
+      }
+    }
+  }
+
+  // --- Exception & Interrupt Handlers ---
+
+  /**
+   * 例外ステップの直接指定音声をファイルから登録して割り当てる
+   */
+  async replaceActionDirectAudio(idx: number, files: FileList): Promise<void> {
+    const file = files[0];
+    const step = this.deps.getPreset().actions[idx];
+    if (!file || !step) return;
+    const hashId = await this.deps.onRegisterAudio(file);
+    if (!hashId) return;
+    step.playAudioId = hashId;
+    this.deps.onPruneAudios();
+  }
+
+  /**
+   * 新規割り込みアクションを追加する
+   */
+  addInterrupt(): void {
+    this.deps.getPreset().interrupts.push({
+      id: `intr_${crypto.randomUUID().slice(0, 6)}`,
+      label: "次止まります (降車ボタン)",
+      shortcutKey: "Space",
+      lcdGroupNo: undefined,
+      playAudioSlots: [],
+      playAudioId: undefined,
+    });
+  }
+
+  /**
+   * 割り込みアクションを削除する
+   */
+  removeInterrupt(idx: number): void {
+    this.deps.getPreset().interrupts.splice(idx, 1);
+    this.deps.onPruneAudios();
+  }
+
+  /**
+   * 割り込みアクションの直接指定音声をファイルから登録して割り当てる
+   */
+  async replaceInterruptDirectAudio(
+    idx: number,
+    files: FileList,
+  ): Promise<void> {
+    const file = files[0];
+    const intr = this.deps.getPreset().interrupts[idx];
+    if (!file || !intr) return;
+    const hashId = await this.deps.onRegisterAudio(file);
+    if (!hashId) return;
+    intr.playAudioId = hashId;
+    this.deps.onPruneAudios();
+  }
+}

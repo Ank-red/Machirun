@@ -127,9 +127,7 @@ const OBS_LCD_HTML: &str = r#"<!DOCTYPE html>
                 const groupNo = data.group_no || "1";
                 const slideIdx = data.slide_idx || 0;
                 const layerIndices = data.layer_indices || {};
-                const playingFiles = (data.playing_audio_files && data.playing_audio_files.length > 0)
-                    ? data.playing_audio_files
-                    : (data.playing_audio_file ? [data.playing_audio_file] : []);
+                const playingFiles = data.playing_audio_files || [];
                 const nonce = data.audio_nonce || 0;
 
                 if (playingFiles.length > 0 && nonce !== lastAudioNonce) {
@@ -203,7 +201,6 @@ pub(crate) struct LcdServerState {
     pub(crate) group_no: String,
     pub(crate) slide_idx: usize,
     pub(crate) layer_indices: HashMap<String, serde_json::Value>,
-    pub(crate) playing_audio_file: String,
     #[serde(default)]
     pub(crate) playing_audio_files: Vec<String>,
     pub(crate) audio_nonce: u64,

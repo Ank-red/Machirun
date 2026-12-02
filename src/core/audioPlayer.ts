@@ -55,28 +55,6 @@ export class AudioPlayerService {
   }
 
   /**
-   * プリセット内の音声IDまたは音声グループIDを指定して再生を開始する
-   * @param preset 対象のプリセット
-   * @param audioUrls 音声ハッシュIDからObject URLへのマップ
-   * @param targetId 再生対象の音声IDまたは "group:番号"
-   * @returns 解決された先頭音声ファイル名（OBS同期トリガー用）
-   */
-  playFromPreset(
-    preset: RoutePreset,
-    audioUrls: Record<string, string>,
-    targetId?: string,
-  ): string {
-    this.stop();
-    const { urls, firstFileName } = PresetService.resolveAudioSequence(
-      preset,
-      audioUrls,
-      targetId,
-    );
-    this.playUrls(urls);
-    return firstFileName;
-  }
-
-  /**
    * ステップや割り込みの音声スロット配列（および直接指定ID）を解決して連続再生する
    * @param preset 対象のプリセット
    * @param audioUrls 音声ハッシュIDからObject URLへのマップ

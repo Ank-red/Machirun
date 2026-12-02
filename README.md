@@ -18,9 +18,8 @@ bun run dev
 # デスクトップアプリ開発起動 (Tauri)
 bunx tauri dev
 
-# 型チェック & リント (Biome / Stylelint)
+# 型チェック & フォーマット (svelte-check / bun check / bun fmt)
 bun run check
-bun run lint
 
 # AIコンテキスト用Markdown出力
 bun run context

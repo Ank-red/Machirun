@@ -382,14 +382,14 @@ export class PresetService {
     preset: RoutePreset,
     audioUrls: Record<string, string>,
     targetId?: string,
-  ): { urls: string[]; fileNames: string[]; firstFileName: string } {
-    if (!targetId) return { urls: [], fileNames: [], firstFileName: "" };
+  ): { urls: string[]; fileNames: string[] } {
+    if (!targetId) return { urls: [], fileNames: [] };
 
     if (targetId.startsWith("group:")) {
       const groupNo = targetId.slice(6);
       const group = preset.audioGroups?.[groupNo];
       if (!group || group.audioIds.length === 0) {
-        return { urls: [], fileNames: [], firstFileName: "" };
+        return { urls: [], fileNames: [] };
       }
       const urls: string[] = [];
       const fileNames: string[] = [];
@@ -399,7 +399,7 @@ export class PresetService {
         if (url) urls.push(url);
         if (fName) fileNames.push(fName);
       }
-      return { urls, fileNames, firstFileName: fileNames[0] ?? "" };
+      return { urls, fileNames };
     }
 
     const firstFileName = preset.audios[targetId]?.fileName ?? "";
@@ -407,7 +407,6 @@ export class PresetService {
     return {
       urls: url ? [url] : [],
       fileNames: firstFileName ? [firstFileName] : [],
-      firstFileName,
     };
   }
 
@@ -427,7 +426,7 @@ export class PresetService {
     stopIndex: number,
     playAudioSlots?: string[],
     directAudioId?: string,
-  ): { urls: string[]; fileNames: string[]; firstFileName: string } {
+  ): { urls: string[]; fileNames: string[] } {
     const allUrls: string[] = [];
     const allFileNames: string[] = [];
 
@@ -458,56 +457,7 @@ export class PresetService {
     return {
       urls: allUrls,
       fileNames: allFileNames,
-      firstFileName: allFileNames[0] ?? "",
     };
-  }
-
-  /**
-   * プリセットから指定した画像アセットの参照を全て解除・削除する
-   * @param preset 対象のプリセット
-   * @param hashId 削除する画像のハッシュID
-   */
-  static cleanupImageReferences(preset: RoutePreset, hashId: string): void {
-    delete preset.images[hashId];
-
-    for (const slot of Object.values(preset.layerSlots)) {
-      if (slot.defaultItemId === hashId) slot.defaultItemId = "";
-      for (const [no, imgId] of Object.entries(slot.items)) {
-        if (imgId === hashId) slot.items[no] = "";
-      }
-    }
-    for (const grp of Object.values(preset.lcdGroups)) {
-      for (const slide of grp.slides) {
-        if (slide.baseImageId === hashId) slide.baseImageId = "";
-      }
-    }
-  }
-
-  /**
-   * プリセットから指定した音声アセットの参照を全て解除・削除する
-   * @param preset 対象のプリセット
-   * @param hashId 削除する音声のハッシュID
-   */
-  static cleanupAudioReferences(preset: RoutePreset, hashId: string): void {
-    delete preset.audios[hashId];
-
-    if (preset.audioGroups) {
-      for (const grp of Object.values(preset.audioGroups)) {
-        grp.audioIds = grp.audioIds.filter((id) => id !== hashId);
-      }
-    }
-    for (const slot of Object.values(preset.audioSlots ?? {})) {
-      if (slot.defaultItemId === hashId) slot.defaultItemId = "";
-      for (const [no, audId] of Object.entries(slot.items)) {
-        if (audId === hashId) slot.items[no] = "";
-      }
-    }
-    for (const step of preset.actions) {
-      if (step.playAudioId === hashId) step.playAudioId = undefined;
-    }
-    for (const intr of preset.interrupts ?? []) {
-      if (intr.playAudioId === hashId) intr.playAudioId = undefined;
-    }
   }
 
   /**
@@ -633,25 +583,6 @@ export class PresetService {
   }
 
   /**
-   * スライドの特定レイヤーに対する固定番号オーバーライドを設定または解除する
-   * @param slide 対象のLCDスライド
-   * @param slotKey レイヤースロットのキー
-   * @param rawValue 入力された文字列（空文字で解除）
-   */
-  static setSlideLayerOverride(
-    slide: LcdSlide,
-    slotKey: string,
-    rawValue: string,
-  ): void {
-    if (!rawValue) {
-      delete slide.layerOverrides?.[slotKey];
-      return;
-    }
-    if (!slide.layerOverrides) slide.layerOverrides = {};
-    slide.layerOverrides[slotKey] = Number(rawValue);
-  }
-
-  /**
    * アクションステップ配列の stepNo を 1 からの連番に振り直す
    * @param actions アクションステップ配列
    */
@@ -686,7 +617,7 @@ export class PresetService {
   static duplicateActionStep(preset: RoutePreset, idx: number): void {
     const source = preset.actions[idx];
     if (!source) return;
-    const clone: ActionStep = JSON.parse(JSON.stringify(source));
+    const clone: ActionStep = structuredClone(source);
     preset.actions.splice(idx + 1, 0, clone);
     PresetService.renumberSteps(preset.actions);
   }
@@ -718,25 +649,6 @@ export class PresetService {
   static removeActionStep(preset: RoutePreset, idx: number): void {
     preset.actions.splice(idx, 1);
     PresetService.renumberSteps(preset.actions);
-  }
-
-  /**
-   * アクションステップ内の特定レイヤー操作値を更新する
-   * @param step 対象のアクションステップ
-   * @param slotKey レイヤースロットのキー
-   * @param val 設定する操作値（undefinedで「変更なし」としてキー削除）
-   */
-  static updateStepLayerValue(
-    step: ActionStep,
-    slotKey: string,
-    val: LayerOperationValue | undefined,
-  ): void {
-    if (!step.setLayers) step.setLayers = {};
-    if (val === undefined) {
-      delete step.setLayers[slotKey];
-    } else {
-      step.setLayers[slotKey] = val;
-    }
   }
 
   /**

@@ -6,11 +6,9 @@
   import EditorSettingsModal from "../components/EditorSettingsModal.svelte";
   import FileButton from "../components/FileButton.svelte";
   import LcdScreen from "../components/LcdScreen.svelte";
-  import { ArchiveService } from "../core/archive";
-  import { AudioPlayerService } from "../core/audioPlayer";
   import { PresetService } from "../core/preset";
-  import { TimetableService } from "../core/timetable";
   import type { RoutePreset } from "../core/types";
+  import { EditorState } from "../states/editorState.svelte";
 
   // --- Props ---
 
@@ -27,8 +25,6 @@
     rightPane = $bindable<Snippet | null>(null),
     leftOpen = $bindable(false),
     rightOpen = $bindable(false),
-    oncreate,
-    onimport,
   }: {
     preset: RoutePreset;
     timetableCsv: string;
@@ -42,146 +38,36 @@
     rightPane?: Snippet | null;
     leftOpen?: boolean;
     rightOpen?: boolean;
-    oncreate?: () => void;
-    onimport?: () => void;
   } = $props();
 
-  // --- Services & State ---
+  // --- State ---
 
-  /** エディタ試聴用の音声プレイヤー */
-  const previewAudio = new AudioPlayerService();
-
-  /** 選択中のステップインデックス */
-  let selectedStepIndex = $state(0);
-
-  /** プレビュー中のスライドインデックス */
-  let selectedSlideIndex = $state(0);
-
-  /** 詳細設定モーダルの開閉状態 */
-  let settingsOpen = $state(false);
-
-  /** 実行中のメディア変換件数 */
-  let convertingCount = $state(0);
-
-  /** プレビュー確認用に一時非表示へしているレイヤーキー集合 */
-  let hiddenPreviewLayers = $state<Record<string, boolean>>({});
-
-  // --- Derived ---
-
-  /** メディア変換処理中フラグ */
-  let isConverting = $derived(convertingCount > 0);
-
-  /** CSVから抽出したマスター停留所一覧 */
-  let masterStops = $derived(TimetableService.extractMasterStops(timetableCsv));
-
-  /** 進行パターンと例外ステップから構築した全ステップ配列 */
-  let effectiveActions = $derived(PresetService.buildEffectiveActions(preset, masterStops));
-
-  /** 現在選択中のステップ */
-  let currentStep = $derived(effectiveActions[selectedStepIndex] ?? null);
-
-  /** 現在ステップ時点での停留所・LCDグループ・各レイヤー番号の解決結果 */
-  let resolvedState = $derived(PresetService.resolveStateUpTo(preset, selectedStepIndex, Infinity, effectiveActions));
-
-  /** 現在表示中のLCDグループ */
-  let currentLcdGroup = $derived(preset.lcdGroups[resolvedState.lcdGroupNo]);
-
-  /** 現在表示中のLCDスライド */
-  let currentSlide = $derived(currentLcdGroup?.slides[selectedSlideIndex] ?? currentLcdGroup?.slides[0]);
-
-  /** 一時非表示設定を反映したプレビュー用スライド */
-  let previewSlide = $derived(
-    currentSlide
-      ? {
-          ...currentSlide,
-          visibleLayers: currentSlide.visibleLayers.filter((key) => !hiddenPreviewLayers[key]),
-        }
-      : undefined,
-  );
-
-  /** 登録済み画像のドロップダウン選択肢 */
-  let imageOptions = $derived([
-    { value: "", label: "（未設定 / 継承）" },
-    ...Object.entries(preset.images).map(([id, asset]) => ({
-      value: id,
-      label: asset.originalName,
-    })),
-  ]);
-
-  /** 登録済み音声・音声グループのドロップダウン選択肢 */
-  let audioOptions = $derived([
-    { value: "", label: "（未設定 / 継承）" },
-    { value: "__NONE__", label: "（無音化）" },
-    ...Object.entries(preset.audioGroups ?? {}).map(([no, grp]) => ({
-      value: `group:${no}`,
-      label: `[グループ #${no}] ${grp.name}`,
-    })),
-    ...Object.entries(preset.audios).map(([id, asset]) => ({
-      value: id,
-      label: asset.originalName,
-    })),
-  ]);
-
-  /** 現在選択中ステップに対応する preset.actions 内の例外ステップ実体 */
-  let currentExceptionAction = $derived.by(() => {
-    if (!currentStep) return null;
-    if (masterStops.length === 0) {
-      return preset.actions[selectedStepIndex] ?? null;
-    }
-    if (currentStep.insertAfterStopIdx === undefined) return null;
-
-    const targetPos = currentStep.insertAfterStopIdx;
-    let occurrence = 0;
-    for (let i = 0; i < selectedStepIndex; i++) {
-      if (effectiveActions[i]?.insertAfterStopIdx === targetPos) {
-        occurrence++;
-      }
-    }
-    const candidates = preset.actions.filter((a) => a.insertAfterStopIdx === targetPos);
-    return candidates[occurrence] ?? null;
-  });
-
-  /** LCDグループ選択用のドロップダウン選択肢 */
-  let lcdGroupOptions = $derived([
-    { value: "", label: "（既定 / 変更なし）" },
-    ...Object.entries(preset.lcdGroups).map(([no, grp]) => ({
-      value: no,
-      label: `#${no} ${grp.name}`,
-    })),
-  ]);
-
-  /** 現在ステップに対する明示的なLCDグループ指定値（未上書き時は空文字） */
-  let currentStepLcdOverride = $derived.by(() => {
-    if (!currentStep) return "";
-    if (currentExceptionAction) {
-      return currentExceptionAction.setLcdGroupNo !== undefined ? String(currentExceptionAction.setLcdGroupNo) : "";
-    }
-    if (currentStep.phaseId) {
-      const override = preset.stopLcdOverrides?.[String(resolvedState.stopIndex)]?.[currentStep.phaseId];
-      return override !== undefined ? String(override) : "";
-    }
-    return "";
+  const state = new EditorState({
+    getPreset: () => preset,
+    getTimetableCsv: () => timetableCsv,
+    setTimetableCsv: (val) => (timetableCsv = val),
+    getImageBlobs: () => imageBlobs,
+    setImageBlobs: (val) => (imageBlobs = val),
+    getImageUrls: () => imageUrls,
+    setImageUrls: (val) => (imageUrls = val),
+    getAudioBlobs: () => audioBlobs,
+    setAudioBlobs: (val) => (audioBlobs = val),
+    getAudioUrls: () => audioUrls,
+    setAudioUrls: (val) => (audioUrls = val),
+    setLeftOpen: (val) => (leftOpen = val),
+    setRightOpen: (val) => (rightOpen = val),
   });
 
   // --- Effects & Lifecycle ---
 
-  /** ミュート状態をプレビュープレイヤーへ反映 */
   $effect(() => {
-    previewAudio.setMuted(isMuted);
+    state.setMuted(isMuted);
   });
 
-  /** ステップ数やスライド数が減った場合にインデックスを安全範囲へ丸める */
   $effect(() => {
-    if (effectiveActions.length > 0 && selectedStepIndex >= effectiveActions.length) {
-      selectedStepIndex = effectiveActions.length - 1;
-    }
-    const slideCount = currentLcdGroup?.slides.length ?? 0;
-    if (slideCount > 0 && selectedSlideIndex >= slideCount) {
-      selectedSlideIndex = 0;
-    }
+    state.clampIndices();
   });
 
-  /** 左右ペインのSnippetを親（Driver.svelte）へ公開 */
   $effect(() => {
     leftPane = stepListPane;
     rightPane = inspectorPane;
@@ -192,312 +78,11 @@
   });
 
   onDestroy(() => {
-    previewAudio.stop();
+    state.destroy();
   });
-
-  // --- Navigation & Preview Handlers ---
-
-  /**
-   * 選択ステップを切り替え、スライド位置を先頭へ戻す
-   * @param index 切り替え先のステップインデックス
-   */
-  function selectStep(index: number): void {
-    if (index < 0 || index >= effectiveActions.length) return;
-    selectedStepIndex = index;
-    selectedSlideIndex = 0;
-    leftOpen = false;
-  }
-
-  /**
-   * 選択中ステップの音声を試聴再生する
-   */
-  function playCurrentStepAudio(): void {
-    if (!currentStep) return;
-    previewAudio.playStepAudios(
-      preset,
-      audioUrls,
-      resolvedState.stopIndex,
-      currentStep.playAudioSlots,
-      currentStep.playAudioId,
-    );
-  }
-
-  /**
-   * プレビュー上の特定レイヤーの一時的な表示・非表示を切り替える
-   * @param slotKey 対象レイヤースロットのキー
-   */
-  function togglePreviewLayer(slotKey: string): void {
-    hiddenPreviewLayers[slotKey] = !hiddenPreviewLayers[slotKey];
-  }
-
-  /**
-   * キーボード矢印キーでステップを前後移動する
-   * @param e キーボードイベント
-   */
-  function handleKeydown(e: KeyboardEvent): void {
-    const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-      if (selectedStepIndex < effectiveActions.length - 1) {
-        e.preventDefault();
-        selectStep(selectedStepIndex + 1);
-      }
-    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-      if (selectedStepIndex > 0) {
-        e.preventDefault();
-        selectStep(selectedStepIndex - 1);
-      }
-    } else if (e.key === "Escape") {
-      leftOpen = false;
-      rightOpen = false;
-      settingsOpen = false;
-    }
-  }
-
-  /**
-   * 現在ステップのLCDグループ指定（通常ステップは停留所上書き、例外ステップは直接指定）を更新する
-   * @param groupNoStr グループ番号文字列（空文字で解除）
-   */
-  function updateStepLcdGroup(groupNoStr: string): void {
-    if (!currentStep) return;
-    const nextNo = groupNoStr ? Number(groupNoStr) : undefined;
-
-    if (currentExceptionAction) {
-      currentExceptionAction.setLcdGroupNo = nextNo;
-    } else if (currentStep.phaseId) {
-      const stopKey = String(resolvedState.stopIndex);
-      if (!preset.stopLcdOverrides) preset.stopLcdOverrides = {};
-      if (nextNo === undefined) {
-        delete preset.stopLcdOverrides[stopKey]?.[currentStep.phaseId];
-        if (preset.stopLcdOverrides[stopKey] && Object.keys(preset.stopLcdOverrides[stopKey]).length === 0) {
-          delete preset.stopLcdOverrides[stopKey];
-        }
-      } else {
-        if (!preset.stopLcdOverrides[stopKey]) preset.stopLcdOverrides[stopKey] = {};
-        preset.stopLcdOverrides[stopKey][currentStep.phaseId] = nextNo;
-      }
-    }
-    selectedSlideIndex = 0;
-  }
-
-  /**
-   * 現在のLCDグループに新規スライドを追加して選択する
-   */
-  function addSlideToCurrentGroup(): void {
-    if (!currentLcdGroup) return;
-    currentLcdGroup.slides.push({
-      baseImageId: currentSlide?.baseImageId ?? "",
-      durationSec: 8,
-      visibleLayers: [...(currentSlide?.visibleLayers ?? [])],
-    });
-    selectedSlideIndex = currentLcdGroup.slides.length - 1;
-  }
-
-  /**
-   * 選択中のスライドを現在のLCDグループから削除する（最低1枚は残す）
-   */
-  function removeCurrentSlide(): void {
-    if (!currentLcdGroup || currentLcdGroup.slides.length <= 1) return;
-    currentLcdGroup.slides.splice(selectedSlideIndex, 1);
-    selectedSlideIndex = Math.max(0, selectedSlideIndex - 1);
-    pruneUnusedImages();
-  }
-
-  /**
-   * 任意の音声スロット配列または直接指定IDを試聴再生する（詳細設定モーダル用）
-   * @param playAudioSlots 再生する音声スロットキー配列
-   * @param directAudioId 直接指定の音声IDまたはグループID
-   */
-  function playPreviewAudio(playAudioSlots?: string[], directAudioId?: string): void {
-    previewAudio.playStepAudios(preset, audioUrls, resolvedState.stopIndex, playAudioSlots, directAudioId);
-  }
-
-  // --- Asset Management Handlers ---
-
-  /**
-   * プリセット内でどこからも参照されなくなった画像アセットを自動削除する
-   */
-  function pruneUnusedImages(): void {
-    const usedIds = PresetService.collectUsedImageIds(preset);
-    let blobsChanged = false;
-    let urlsChanged = false;
-    const nextBlobs = { ...imageBlobs };
-    const nextUrls = { ...imageUrls };
-
-    for (const [hashId, asset] of Object.entries(preset.images)) {
-      if (usedIds.has(hashId)) continue;
-      delete preset.images[hashId];
-      if (asset.fileName in nextBlobs) {
-        delete nextBlobs[asset.fileName];
-        blobsChanged = true;
-      }
-      if (hashId in nextUrls) {
-        URL.revokeObjectURL(nextUrls[hashId]);
-        delete nextUrls[hashId];
-        urlsChanged = true;
-      }
-    }
-
-    if (blobsChanged) imageBlobs = nextBlobs;
-    if (urlsChanged) imageUrls = nextUrls;
-  }
-
-  /**
-   * プリセット内でどこからも参照されなくなった音声アセットを自動削除する
-   */
-  function pruneUnusedAudios(): void {
-    const usedIds = PresetService.collectUsedAudioIds(preset);
-    let blobsChanged = false;
-    let urlsChanged = false;
-    const nextBlobs = { ...audioBlobs };
-    const nextUrls = { ...audioUrls };
-
-    for (const [hashId, asset] of Object.entries(preset.audios)) {
-      if (usedIds.has(hashId)) continue;
-      delete preset.audios[hashId];
-      if (asset.fileName in nextBlobs) {
-        delete nextBlobs[asset.fileName];
-        blobsChanged = true;
-      }
-      if (hashId in nextUrls) {
-        URL.revokeObjectURL(nextUrls[hashId]);
-        delete nextUrls[hashId];
-        urlsChanged = true;
-      }
-    }
-
-    if (blobsChanged) audioBlobs = nextBlobs;
-    if (urlsChanged) audioUrls = nextUrls;
-  }
-
-  /**
-   * 画像ファイルをAVIF変換してプリセットへ登録し、発行されたhashIdを返す
-   * @param file 入力画像ファイル
-   * @returns 登録された画像のhashId（失敗時は null）
-   */
-  async function registerImageFile(file: File): Promise<string | null> {
-    convertingCount++;
-    try {
-      const res = await ArchiveService.convertImageToAvif(file);
-      preset.images[res.hashId] = res.asset;
-      imageBlobs = { ...imageBlobs, [res.asset.fileName]: res.binary };
-      imageUrls = { ...imageUrls, [res.hashId]: res.objectUrl };
-      return res.hashId;
-    } catch (err) {
-      console.error("Image conversion failed:", err);
-      return null;
-    } finally {
-      convertingCount = Math.max(0, convertingCount - 1);
-    }
-  }
-
-  /**
-   * 音声ファイルをOpus変換してプリセットへ登録し、発行されたhashIdを返す
-   * @param file 入力音声ファイル
-   * @returns 登録された音声のhashId（失敗時は null）
-   */
-  async function registerAudioFile(file: File): Promise<string | null> {
-    convertingCount++;
-    try {
-      const res = await ArchiveService.convertAudioToOpus(file);
-      preset.audios[res.hashId] = res.asset;
-      audioBlobs = { ...audioBlobs, [res.asset.fileName]: res.binary };
-      audioUrls = { ...audioUrls, [res.hashId]: res.objectUrl };
-      return res.hashId;
-    } catch (err) {
-      console.error("Audio conversion failed:", err);
-      return null;
-    } finally {
-      convertingCount = Math.max(0, convertingCount - 1);
-    }
-  }
-
-  /**
-   * 現在のスライドのベース画像を差し替える
-   * @param files 選択またはドロップされたファイル一覧
-   */
-  async function replaceBaseImage(files: FileList | null): Promise<void> {
-    const file = files?.[0];
-    if (!file || !currentSlide) return;
-    const hashId = await registerImageFile(file);
-    if (!hashId) return;
-    currentSlide.baseImageId = hashId;
-    pruneUnusedImages();
-  }
-
-  /**
-   * 指定レイヤースロットの現在インデックスの画像を差し替える
-   * @param slotKey 対象レイヤースロットのキー
-   * @param files 選択またはドロップされたファイル一覧
-   */
-  async function replaceLayerImage(slotKey: string, files: FileList | null): Promise<void> {
-    const file = files?.[0];
-    const slot = preset.layerSlots[slotKey];
-    const itemIdx = currentSlide?.layerOverrides?.[slotKey] ?? resolvedState.layerIndices[slotKey];
-    if (!file || !slot || typeof itemIdx !== "number") return;
-    const hashId = await registerImageFile(file);
-    if (!hashId) return;
-    slot.items[String(itemIdx)] = hashId;
-    pruneUnusedImages();
-  }
-
-  /**
-   * 指定音声スロットの現在停留所の音声を差し替える
-   * @param slotKey 対象音声スロットのキー
-   * @param files 選択またはドロップされたファイル一覧
-   */
-  async function replaceSlotAudio(slotKey: string, files: FileList | null): Promise<void> {
-    const file = files?.[0];
-    const slot = preset.audioSlots[slotKey];
-    if (!file || !slot) return;
-    const hashId = await registerAudioFile(file);
-    if (!hashId) return;
-    if (slot.linkedToCsvStop === false) {
-      slot.defaultItemId = hashId;
-    } else {
-      slot.items[String(resolvedState.stopIndex)] = hashId;
-    }
-    pruneUnusedAudios();
-  }
-
-  /**
-   * 例外ステップの直接指定音声（playAudioId）を差し替える
-   * @param files 選択またはドロップされたファイル一覧
-   */
-  async function replaceDirectAudio(files: FileList | null): Promise<void> {
-    const file = files?.[0];
-    if (!file || !currentExceptionAction) return;
-    const hashId = await registerAudioFile(file);
-    if (!hashId) return;
-    currentExceptionAction.playAudioId = hashId;
-    pruneUnusedAudios();
-  }
-
-  /**
-   * 選択されたCSVファイルを時刻表データとして読み込む
-   * @param files 選択されたファイル一覧
-   */
-  async function loadTimetableCsvFile(files: FileList): Promise<void> {
-    const file = files[0];
-    if (!file) return;
-    timetableCsv = await file.text();
-    selectedStepIndex = 0;
-    selectedSlideIndex = 0;
-  }
-
-  /**
-   * ドロップイベントからファイル一覧を取り出してコールバックへ渡す
-   * @param e ドラッグイベント
-   * @param handler ファイル処理ハンドラ
-   */
-  function handleFileDrop(e: DragEvent, handler: (files: FileList | null) => void): void {
-    e.preventDefault();
-    handler(e.dataTransfer?.files ?? null);
-  }
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<svelte:window onkeydown={(e) => state.handleKeydown(e)} />
 
 <!-- 左ペイン用 Snippet：進行ステップ一覧 -->
 {#snippet stepListPane()}
@@ -517,19 +102,21 @@
 
   <div class="small-space"></div>
 
-  {#if effectiveActions.length === 0}
-    <p class="small-text">詳細設定から時刻表CSVを読み込むとステップが表示されます。</p>
+  {#if state.effectiveActions.length === 0}
+    <p class="small-text">
+      詳細設定から時刻表CSVを読み込むとステップが表示されます。
+    </p>
   {:else}
     <ul class="list no-space">
-      {#each effectiveActions as step, i (`${step.stepNo}-${step.label}`)}
+      {#each state.effectiveActions as step, i (`${step.stepNo}-${step.label}`)}
         <li>
           <a
             href="#step-{i}"
             class="row round small-padding"
-            class:active={i === selectedStepIndex}
+            class:active={i === state.selectedStepIndex}
             onclick={(e) => {
               e.preventDefault();
-              selectStep(i);
+              state.selectStep(i);
             }}
           >
             <span class="small-text">{i + 1}</span>
@@ -557,7 +144,7 @@
     {/if}
   </div>
 
-  {#if !currentStep}
+  {#if !state.currentStep}
     <div class="small-space"></div>
     <p class="small-text">ステップを選択してください。</p>
   {:else}
@@ -567,28 +154,29 @@
     <article
       class="surface-container-low round small-padding"
       ondragover={(e) => e.preventDefault()}
-      ondrop={(e) => handleFileDrop(e, replaceBaseImage)}
+      ondrop={(e) =>
+        state.handleFileDrop(e, (files) => state.replaceBaseImage(files))}
     >
       <div class="bold small-text">LCDグループ / スライド</div>
       <div class="small-space"></div>
 
       <Dropdown
-        value={currentStepLcdOverride}
-        options={lcdGroupOptions}
-        label={`表示中: #${resolvedState.lcdGroupNo} ${currentLcdGroup?.name ?? ""}`}
+        value={state.currentStepLcdOverride}
+        options={state.lcdGroupOptions}
+        label={`表示中: #${state.resolvedState.lcdGroupNo} ${state.currentLcdGroup?.name ?? ""}`}
         full={true}
-        onchange={updateStepLcdGroup}
+        onchange={(val) => state.updateStepLcdGroup(val)}
       />
 
-      {#if currentLcdGroup}
+      {#if state.currentLcdGroup}
         <div class="small-space"></div>
         <nav class="wrap">
-          {#each currentLcdGroup.slides as _, sIdx (sIdx)}
+          {#each state.currentLcdGroup.slides as _, sIdx (sIdx)}
             <button
               type="button"
               class="chip small round"
-              class:fill={sIdx === selectedSlideIndex}
-              onclick={() => (selectedSlideIndex = sIdx)}
+              class:fill={sIdx === state.selectedSlideIndex}
+              onclick={() => (state.selectedSlideIndex = sIdx)}
             >
               スライド {sIdx + 1}
             </button>
@@ -598,17 +186,17 @@
             class="circle transparent small"
             title="スライドを追加"
             aria-label="スライドを追加"
-            onclick={addSlideToCurrentGroup}
+            onclick={() => state.addSlideToCurrentGroup()}
           >
             <i>add</i>
           </button>
-          {#if currentLcdGroup.slides.length > 1}
+          {#if state.currentLcdGroup.slides.length > 1}
             <button
               type="button"
               class="circle transparent small"
               title="このスライドを削除"
               aria-label="このスライドを削除"
-              onclick={removeCurrentSlide}
+              onclick={() => state.removeCurrentSlide()}
             >
               <i>delete</i>
             </button>
@@ -616,28 +204,33 @@
         </nav>
       {/if}
 
-      {#if currentSlide}
+      {#if state.currentSlide}
         <div class="small-space"></div>
         <div class="row">
           <Dropdown
-            bind:value={currentSlide.baseImageId}
-            options={imageOptions}
+            bind:value={state.currentSlide.baseImageId}
+            options={state.imageOptions}
             label="ベース画像"
             full={true}
-            onchange={pruneUnusedImages}
+            onchange={() => state.pruneUnusedImages()}
           />
           <FileButton
-            label={currentSlide.baseImageId ? "差し替え" : "設定"}
+            label={state.currentSlide.baseImageId ? "差し替え" : "設定"}
             icon="add_photo_alternate"
             accept="image/*"
-            disabled={isConverting}
-            onselect={replaceBaseImage}
+            disabled={state.isConverting}
+            onselect={(files) => state.replaceBaseImage(files)}
           />
         </div>
 
         <div class="small-space"></div>
         <div class="field label border small">
-          <input type="number" min="1" max="300" bind:value={currentSlide.durationSec} />
+          <input
+            type="number"
+            min="1"
+            max="300"
+            bind:value={state.currentSlide.durationSec}
+          />
           <label>表示秒数（秒）</label>
         </div>
 
@@ -646,13 +239,20 @@
           <div class="small-text bold">重ねるレイヤー</div>
           <nav class="wrap">
             {#each Object.entries(preset.layerSlots) as [slotKey, slot] (slotKey)}
-              {@const checked = currentSlide.visibleLayers.includes(slotKey)}
+              {@const checked =
+                state.currentSlide.visibleLayers.includes(slotKey)}
               <label class="checkbox">
                 <input
                   type="checkbox"
                   {checked}
                   onchange={(e) => {
-                    PresetService.toggleSlideLayer(currentSlide, slotKey, e.currentTarget.checked);
+                    if (state.currentSlide) {
+                      PresetService.toggleSlideLayer(
+                        state.currentSlide,
+                        slotKey,
+                        e.currentTarget.checked,
+                      );
+                    }
                   }}
                 />
                 <span class="small-text">{slot.name}</span>
@@ -667,56 +267,73 @@
 
     <!-- 有効なレイヤー画像一覧 -->
     <article class="surface-container-low round small-padding">
-      <div class="bold small-text">表示レイヤー（停留所 #{resolvedState.stopIndex + 1}）</div>
+      <div class="bold small-text">
+        表示レイヤー（停留所 #{state.resolvedState.stopIndex + 1}）
+      </div>
       <div class="small-space"></div>
 
-      {#if (currentSlide?.visibleLayers ?? []).length === 0}
+      {#if (state.currentSlide?.visibleLayers ?? []).length === 0}
         <p class="small-text no-margin">表示レイヤーはありません。</p>
       {:else}
-        {#each currentSlide?.visibleLayers ?? [] as slotKey (slotKey)}
+        {#each state.currentSlide?.visibleLayers ?? [] as slotKey (slotKey)}
           {@const slot = preset.layerSlots[slotKey]}
-          {@const itemIdx = currentSlide?.layerOverrides?.[slotKey] ?? resolvedState.layerIndices[slotKey]}
+          {@const itemIdx =
+            state.currentSlide?.layerOverrides?.[slotKey] ??
+            state.resolvedState.layerIndices[slotKey]}
           {@const idxKey = typeof itemIdx === "number" ? String(itemIdx) : ""}
           {@const directId = idxKey && slot ? (slot.items[idxKey] ?? "") : ""}
-          {@const resolvedId = PresetService.resolveLayerImageHash(slot, itemIdx)}
-          {@const isHidden = Boolean(hiddenPreviewLayers[slotKey])}
+          {@const resolvedId = PresetService.resolveLayerImageHash(
+            slot,
+            itemIdx,
+          )}
+          {@const isHidden = Boolean(state.hiddenPreviewLayers[slotKey])}
 
           {#if slot && idxKey}
             <div
               class="small-padding round"
               ondragover={(e) => e.preventDefault()}
-              ondrop={(e) => handleFileDrop(e, (files) => replaceLayerImage(slotKey, files))}
+              ondrop={(e) =>
+                state.handleFileDrop(e, (files) =>
+                  state.replaceLayerImage(slotKey, files),
+                )}
             >
               <div class="row">
                 <button
                   type="button"
                   class="circle transparent small"
-                  title={isHidden ? "プレビューに表示" : "プレビューから一時非表示"}
-                  aria-label={isHidden ? "プレビューに表示" : "プレビューから一時非表示"}
-                  onclick={() => togglePreviewLayer(slotKey)}
+                  title={isHidden
+                    ? "プレビューに表示"
+                    : "プレビューから一時非表示"}
+                  aria-label={isHidden
+                    ? "プレビューに表示"
+                    : "プレビューから一時非表示"}
+                  onclick={() => state.togglePreviewLayer(slotKey)}
                 >
                   <i>{isHidden ? "visibility_off" : "visibility"}</i>
                 </button>
                 <Dropdown
                   value={directId}
-                  options={imageOptions}
+                  options={state.imageOptions}
                   label={slot.name}
                   full={true}
                   onchange={(val) => {
                     slot.items[idxKey] = val;
-                    pruneUnusedImages();
+                    state.pruneUnusedImages();
                   }}
                 />
                 <FileButton
                   label={directId ? "差し替え" : "設定"}
                   icon="add_photo_alternate"
                   accept="image/*"
-                  disabled={isConverting}
-                  onselect={(files) => replaceLayerImage(slotKey, files)}
+                  disabled={state.isConverting}
+                  onselect={(files) => state.replaceLayerImage(slotKey, files)}
                 />
               </div>
               {#if !directId && resolvedId}
-                <small class="truncate">↳ 継承中: {preset.images[resolvedId]?.originalName ?? resolvedId}</small>
+                <small class="truncate"
+                  >↳ 継承中: {preset.images[resolvedId]?.originalName ??
+                    resolvedId}</small
+                >
               {/if}
             </div>
           {/if}
@@ -728,27 +345,34 @@
 
     <!-- 音声スロット -->
     <article class="surface-container-low round small-padding">
-      <div class="bold small-text">音声スロット（停留所 #{resolvedState.stopIndex + 1}）</div>
+      <div class="bold small-text">
+        音声スロット（停留所 #{state.resolvedState.stopIndex + 1}）
+      </div>
       <div class="small-space"></div>
 
-      {#if (currentStep.playAudioSlots ?? []).length === 0 && !currentExceptionAction}
+      {#if (state.currentStep.playAudioSlots ?? []).length === 0 && !state.currentExceptionAction}
         <p class="small-text no-margin">このステップの音声はありません。</p>
       {:else}
-        {#each currentStep.playAudioSlots ?? [] as slotKey (slotKey)}
+        {#each state.currentStep.playAudioSlots ?? [] as slotKey (slotKey)}
           {@const slot = preset.audioSlots[slotKey]}
-          {@const stopKey = String(resolvedState.stopIndex)}
+          {@const stopKey = String(state.resolvedState.stopIndex)}
           {#if slot}
             {@const currentVal =
-              slot.linkedToCsvStop === false ? (slot.defaultItemId ?? "") : (slot.items[stopKey] ?? "")}
+              slot.linkedToCsvStop === false
+                ? (slot.defaultItemId ?? "")
+                : (slot.items[stopKey] ?? "")}
             <div
               class="small-padding round"
               ondragover={(e) => e.preventDefault()}
-              ondrop={(e) => handleFileDrop(e, (files) => replaceSlotAudio(slotKey, files))}
+              ondrop={(e) =>
+                state.handleFileDrop(e, (files) =>
+                  state.replaceSlotAudio(slotKey, files),
+                )}
             >
               <div class="row">
                 <Dropdown
                   value={currentVal}
-                  options={audioOptions}
+                  options={state.audioOptions}
                   label={slot.name}
                   full={true}
                   onchange={(val) => {
@@ -757,45 +381,52 @@
                     } else {
                       slot.items[stopKey] = val;
                     }
-                    pruneUnusedAudios();
+                    state.pruneUnusedAudios();
                   }}
                 />
                 <FileButton
                   label={currentVal ? "差し替え" : "設定"}
                   icon="audio_file"
                   accept="audio/*"
-                  disabled={isConverting}
-                  onselect={(files) => replaceSlotAudio(slotKey, files)}
+                  disabled={state.isConverting}
+                  onselect={(files) => state.replaceSlotAudio(slotKey, files)}
                 />
               </div>
             </div>
           {/if}
         {/each}
 
-        {#if currentExceptionAction}
-          {@const directAudioVal = currentExceptionAction.playAudioId ?? ""}
+        {#if state.currentExceptionAction}
+          {@const directAudioVal =
+            state.currentExceptionAction.playAudioId ?? ""}
           <div
             class="small-padding round"
             ondragover={(e) => e.preventDefault()}
-            ondrop={(e) => handleFileDrop(e, replaceDirectAudio)}
+            ondrop={(e) =>
+              state.handleFileDrop(e, (files) =>
+                state.replaceDirectAudio(files),
+              )}
           >
             <div class="row">
               <Dropdown
                 value={directAudioVal}
-                options={audioOptions}
+                options={state.audioOptions}
                 label="直接指定音声"
                 full={true}
                 onchange={(val) => {
-                  currentExceptionAction.playAudioId = val && val !== "__NONE__" ? val : undefined;
-                  pruneUnusedAudios();
+                  if (state.currentExceptionAction) {
+                    state.currentExceptionAction.playAudioId =
+                      val && val !== "__NONE__" ? val : undefined;
+                    state.pruneUnusedAudios();
+                  }
                 }}
               />
               <FileButton
                 label={directAudioVal ? "差し替え" : "設定"}
                 icon="audio_file"
                 accept="audio/*"
-                disabled={isConverting}
-                onselect={replaceDirectAudio}
+                disabled={state.isConverting}
+                onselect={(files) => state.replaceDirectAudio(files)}
               />
             </div>
           </div>
@@ -822,15 +453,21 @@
   {/if}
 
   <div class="max truncate">
-    {#if currentStep}
-      <strong>{currentStep.label}</strong>
-      <span class="small-text"> ({selectedStepIndex + 1} / {effectiveActions.length})</span>
+    {#if state.currentStep}
+      <strong>{state.currentStep.label}</strong>
+      <span class="small-text">
+        ({state.selectedStepIndex + 1} / {state.effectiveActions.length})</span
+      >
     {:else}
       <strong>{preset.meta.name}</strong>
     {/if}
   </div>
 
-  <button type="button" class="transparent small" onclick={() => (settingsOpen = true)}>
+  <button
+    type="button"
+    class="transparent small"
+    onclick={() => (state.settingsOpen = true)}
+  >
     <i>tune</i>
     <span>詳細設定</span>
   </button>
@@ -855,10 +492,10 @@
 <!-- LCDプレビュー本体 -->
 <article class="surface-container-high round no-padding lcd-frame">
   <LcdScreen
-    slide={previewSlide}
+    slide={state.previewSlide}
     layerSlots={preset.layerSlots}
     {imageUrls}
-    activeLayerIndices={resolvedState.layerIndices}
+    activeLayerIndices={state.resolvedState.layerIndices}
   />
 </article>
 
@@ -869,28 +506,38 @@
   <button
     type="button"
     class="circle fill"
-    disabled={selectedStepIndex <= 0}
+    disabled={state.selectedStepIndex <= 0}
     aria-label="前のステップ"
-    onclick={() => selectStep(selectedStepIndex - 1)}
+    onclick={() => state.selectStep(state.selectedStepIndex - 1)}
   >
     <i>skip_previous</i>
   </button>
 
-  <button type="button" class="primary" disabled={!currentStep} onclick={playCurrentStepAudio}>
+  <button
+    type="button"
+    class="primary"
+    disabled={!state.currentStep}
+    onclick={() => state.playCurrentStepAudio()}
+  >
     <i>play_arrow</i>
     <span>音声試聴</span>
   </button>
 
-  <button type="button" class="circle border" aria-label="音声停止" onclick={() => previewAudio.stop()}>
+  <button
+    type="button"
+    class="circle border"
+    aria-label="音声停止"
+    onclick={() => state.stopPreviewAudio()}
+  >
     <i>stop</i>
   </button>
 
   <button
     type="button"
     class="circle fill"
-    disabled={selectedStepIndex >= effectiveActions.length - 1}
+    disabled={state.selectedStepIndex >= state.effectiveActions.length - 1}
     aria-label="次のステップ"
-    onclick={() => selectStep(selectedStepIndex + 1)}
+    onclick={() => state.selectStep(state.selectedStepIndex + 1)}
   >
     <i>skip_next</i>
   </button>
@@ -898,18 +545,16 @@
 
 <!-- 詳細設定モーダル -->
 <EditorSettingsModal
-  bind:open={settingsOpen}
+  bind:open={state.settingsOpen}
   bind:preset
   bind:timetableCsv
-  {masterStops}
-  {isConverting}
-  {oncreate}
-  {onimport}
-  onloadcsv={loadTimetableCsvFile}
-  onregisteraudio={registerAudioFile}
-  onplayaudio={playPreviewAudio}
-  onpruneimages={pruneUnusedImages}
-  onpruneaudios={pruneUnusedAudios}
+  masterStops={state.masterStops}
+  isConverting={state.isConverting}
+  onloadcsv={(files) => state.loadTimetableCsvFile(files)}
+  onregisteraudio={(file) => state.registerAudioFile(file)}
+  onplayaudio={(slots, directId) => state.playPreviewAudio(slots, directId)}
+  onpruneimages={() => state.pruneUnusedImages()}
+  onpruneaudios={() => state.pruneUnusedAudios()}
 />
 
 <style>

@@ -21,14 +21,17 @@
   // --- Derived ---
 
   /** ベース画像のObject URL */
-  let baseImageUrl = $derived(slide?.baseImageId ? (imageUrls[slide.baseImageId] ?? "") : "");
+  let baseImageUrl = $derived(
+    slide?.baseImageId ? (imageUrls[slide.baseImageId] ?? "") : "",
+  );
 
   /** 表示順序に従って解決されたオーバーレイレイヤー画像のObject URL配列 */
   let resolvedLayerUrls = $derived(
     (slide?.visibleLayers ?? [])
       .map((slotKey) => {
         const slot = layerSlots[slotKey];
-        const itemIdx = slide?.layerOverrides?.[slotKey] ?? activeLayerIndices[slotKey];
+        const itemIdx =
+          slide?.layerOverrides?.[slotKey] ?? activeLayerIndices[slotKey];
         const hashId = PresetService.resolveLayerImageHash(slot, itemIdx);
         return hashId ? (imageUrls[hashId] ?? null) : null;
       })

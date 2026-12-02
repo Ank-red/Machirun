@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { IS_TAURI } from "./lcdSync";
 import type { StreamSettings, StreamStatus } from "./types";
 
 /** 配信設定を永続化する localStorage キー */
@@ -87,14 +86,6 @@ export class StreamService {
    * @returns 配信ステータス
    */
   static async getStatus(): Promise<StreamStatus> {
-    if (!IS_TAURI) {
-      return {
-        isStreaming: false,
-        rtmpUrl: "",
-        lastError: "",
-        ffmpegAvailable: false,
-      };
-    }
     return invoke<StreamStatus>("get_stream_status");
   }
 

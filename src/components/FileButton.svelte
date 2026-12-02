@@ -51,4 +51,11 @@
   <i>{icon}</i>
   <span>{label}</span>
 </button>
-<input bind:this={fileInput} type="file" {accept} {multiple} hidden onchange={handleChange} />
+<input
+  bind:this={fileInput}
+  type="file"
+  {accept}
+  {multiple}
+  hidden
+  onchange={handleChange}
+/>

@@ -4,10 +4,18 @@ type VersionMode = "major" | "minor" | "patch" | "pre";
 type CommandType = VersionMode | "release";
 
 const arg = process.argv[2] as CommandType;
-const VALID_COMMANDS: CommandType[] = ["major", "minor", "patch", "pre", "release"];
+const VALID_COMMANDS: CommandType[] = [
+  "major",
+  "minor",
+  "patch",
+  "pre",
+  "release",
+];
 
 if (!VALID_COMMANDS.includes(arg)) {
-  console.error("使い方: bun run release.ts <major | minor | patch | pre | release>");
+  console.error(
+    "使い方: bun run release.ts <major | minor | patch | pre | release>",
+  );
   process.exit(1);
 }
 
@@ -96,17 +104,31 @@ async function runVersionUp(mode: VersionMode): Promise<void> {
   const cargoLockPath = "src-tauri/Cargo.lock";
   let cargoText = await Bun.file(cargoPath).text();
 
-  cargoText = cargoText.replace(/^(version\s*=\s*)"[^"]+"/m, `$1"${newVersion}"`);
+  cargoText = cargoText.replace(
+    /^(version\s*=\s*)"[^"]+"/m,
+    `$1"${newVersion}"`,
+  );
   if (pkg.description) {
-    cargoText = cargoText.replace(/^(description\s*=\s*)[^\r\n]+/m, `$1"${pkg.description}"`);
+    cargoText = cargoText.replace(
+      /^(description\s*=\s*)[^\r\n]+/m,
+      `$1"${pkg.description}"`,
+    );
   }
-  const repoUrl = typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
+  const repoUrl =
+    typeof pkg.repository === "string" ? pkg.repository : pkg.repository?.url;
   if (repoUrl) {
-    cargoText = cargoText.replace(/^(repository\s*=\s*)[^\r\n]+/m, `$1"${repoUrl}"`);
+    cargoText = cargoText.replace(
+      /^(repository\s*=\s*)[^\r\n]+/m,
+      `$1"${repoUrl}"`,
+    );
   }
   if (pkg.author) {
-    const authorStr = typeof pkg.author === "string" ? pkg.author : pkg.author.name;
-    cargoText = cargoText.replace(/^(authors\s*=\s*)\[[^\]]*\]/m, `$1["${authorStr}"]`);
+    const authorStr =
+      typeof pkg.author === "string" ? pkg.author : pkg.author.name;
+    cargoText = cargoText.replace(
+      /^(authors\s*=\s*)\[[^\]]*\]/m,
+      `$1["${authorStr}"]`,
+    );
   }
   await Bun.write(cargoPath, cargoText);
 
@@ -115,7 +137,10 @@ async function runVersionUp(mode: VersionMode): Promise<void> {
   const hasWrangler = await Bun.file(wranglerPath).exists();
   if (hasWrangler) {
     let wranglerText = await Bun.file(wranglerPath).text();
-    wranglerText = wranglerText.replace(/^(name\s*=\s*)"[^"]+"/m, `$1"${pkgName}"`);
+    wranglerText = wranglerText.replace(
+      /^(name\s*=\s*)"[^"]+"/m,
+      `$1"${pkgName}"`,
+    );
     await Bun.write(wranglerPath, wranglerText);
   }
 

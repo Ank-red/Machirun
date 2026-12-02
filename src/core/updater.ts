@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { IS_TAURI } from "./lcdSync";
 import type { AvailableUpdateInfo, UpdateChannel } from "./types";
 
 /** 選択中のアップデートチャンネルを保持する localStorage キー */
@@ -82,8 +81,6 @@ export class UpdaterService {
   static async checkForUpdates(
     channel: UpdateChannel = UpdaterService.getChannel(),
   ): Promise<AvailableUpdateInfo | null> {
-    if (!IS_TAURI) return null;
-
     try {
       const endpoint = await UpdaterService.resolveEndpoint(channel);
       if (!endpoint) return null;
