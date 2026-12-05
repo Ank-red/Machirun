@@ -21,10 +21,10 @@ jobs:
           bun-version: latest
 
       - name: パッケージのインストール
-        run: bun install
+        run: bun install --frozen-lockfile
 
-      - name: 型・構文チェック
-        run: bun run check
+      - name: 型・構文・フォーマットチェック
+        run: bun run check:ci
 
       - name: ビルド処理
         run: bun run build

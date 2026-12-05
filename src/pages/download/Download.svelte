@@ -39,7 +39,9 @@
       <h5 class="title-row">
         <span>Machirun Driver デスクトップ版</span>
         {#if downloadState.release}
-          <span class="chip small primary bold">{downloadState.release.version}</span>
+          <span class="chip small primary bold"
+            >{downloadState.release.version}</span
+          >
           {#if downloadState.release.isPrerelease}
             <span class="chip small fill">プレリリース</span>
           {/if}
@@ -47,7 +49,8 @@
       </h5>
       <p class="lead-text">
         車載器システム・停留所エディタおよび OBS
-        ブラウザソース／RTMP配信機能は、デスクトップ版アプリケーション（Machirun Driver）でご利用いただけます。
+        ブラウザソース／RTMP配信機能は、デスクトップ版アプリケーション（Machirun
+        Driver）でご利用いただけます。
       </p>
 
       <div class="space"></div>
@@ -62,7 +65,8 @@
           <a
             class="button border"
             class:disabled-link={!downloadState.release.urls.windows}
-            href={downloadState.release.urls.windows ?? downloadState.release.htmlUrl}
+            href={downloadState.release.urls.windows ??
+              downloadState.release.htmlUrl}
           >
             <i>desktop_windows</i>
             <span>Windows (Installer)</span>
@@ -70,7 +74,8 @@
           <a
             class="button border"
             class:disabled-link={!downloadState.release.urls.appImage}
-            href={downloadState.release.urls.appImage ?? downloadState.release.htmlUrl}
+            href={downloadState.release.urls.appImage ??
+              downloadState.release.htmlUrl}
           >
             <i>terminal</i>
             <span>Linux (AppImage)</span>
@@ -78,7 +83,8 @@
           <a
             class="button border"
             class:disabled-link={!downloadState.release.urls.deb}
-            href={downloadState.release.urls.deb ?? downloadState.release.htmlUrl}
+            href={downloadState.release.urls.deb ??
+              downloadState.release.htmlUrl}
           >
             <i>terminal</i>
             <span>Debian / Ubuntu (.deb)</span>
@@ -86,7 +92,8 @@
           <a
             class="button border"
             class:disabled-link={!downloadState.release.urls.rpm}
-            href={downloadState.release.urls.rpm ?? downloadState.release.htmlUrl}
+            href={downloadState.release.urls.rpm ??
+              downloadState.release.htmlUrl}
           >
             <i>terminal</i>
             <span>Fedora / RHEL (.rpm)</span>
@@ -226,7 +233,8 @@
               <td><code>audioGroups</code></td>
               <td><code>Record&lt;groupNo, Group&gt;</code></td>
               <td>
-                複数の音声ID（<code>audioIds</code>）を順番に連続再生するグループ定義。参照時は
+                複数の音声ID（<code>audioIds</code
+                >）を順番に連続再生するグループ定義。参照時は
                 <code>"group:&lt;groupNo&gt;"</code> と記述します。
               </td>
             </tr>
@@ -235,14 +243,17 @@
               <td><code>Record&lt;slotKey, LayerSlot&gt;</code></td>
               <td>
                 ベース画像の上に重ねる透過画像レイヤー枠。<code>items</code>
-                のキーは停留所インデックス文字列（<code>"0"</code>〜）。未指定（空文字）の停留所は、直前の停留所の画像を自動継承します。
+                のキーは停留所インデックス文字列（<code>"0"</code
+                >〜）。未指定（空文字）の停留所は、直前の停留所の画像を自動継承します。
               </td>
             </tr>
             <tr>
               <td><code>audioSlots</code></td>
               <td><code>Record&lt;slotKey, AudioSlot&gt;</code></td>
               <td>
-                進行フェーズごとに再生する音声枠。<code>inheritPrevious: true</code>
+                進行フェーズごとに再生する音声枠。<code
+                  >inheritPrevious: true</code
+                >
                 の場合、未指定の停留所は直前の設定を継承し、明示的に無音化する場合は予約語
                 <code>"__NONE__"</code> を設定します。
               </td>
@@ -251,14 +262,21 @@
               <td><code>lcdGroups</code></td>
               <td><code>Record&lt;groupNo, LcdGroup&gt;</code></td>
               <td>
-                車内LCDの表示ループ単位。各スライド（<code>slides</code>）にベース画像、表示秒数（<code>durationSec</code>）、重ねるレイヤー順（<code>visibleLayers</code>）を定義します。
+                車内LCDの表示ループ単位。各スライド（<code>slides</code
+                >）にベース画像、表示秒数（<code>durationSec</code
+                >）、重ねるレイヤー順（<code>visibleLayers</code
+                >）を定義します。
               </td>
             </tr>
             <tr>
               <td><code>progressionPhases</code></td>
               <td><code>ProgressionPhase[]</code></td>
               <td>
-                1停留所あたりの基本進行パターン（案内・到着・発車など）。始発（<code>applyAtFirstStop</code>）・途中（<code>applyAtMiddleStops</code>）・終点（<code>applyAtLastStop</code>）ごとの適用有無を制御します。
+                1停留所あたりの基本進行パターン（案内・到着・発車など）。始発（<code
+                  >applyAtFirstStop</code
+                >）・途中（<code>applyAtMiddleStops</code>）・終点（<code
+                  >applyAtLastStop</code
+                >）ごとの適用有無を制御します。
               </td>
             </tr>
             <tr>
@@ -272,8 +290,11 @@
               <td><code>actions</code></td>
               <td><code>ActionStep[]</code></td>
               <td>
-                基本進行パターンとは別に差し込む例外ステップ配列。<code>insertAfterStopIdx</code>（<code>-1</code>
-                で始発前、<code>0</code>〜で該当停留所の全フェーズ完了後）の位置に挿入されます。
+                基本進行パターンとは別に差し込む例外ステップ配列。<code
+                  >insertAfterStopIdx</code
+                >（<code>-1</code>
+                で始発前、<code>0</code
+                >〜で該当停留所の全フェーズ完了後）の位置に挿入されます。
               </td>
             </tr>
             <tr>
@@ -296,7 +317,9 @@
       <h6><i>schedule</i> 4. timetable.csv (運行ダイヤグラム) 仕様</h6>
       <p class="small-text">
         OptDia 形式互換のカンマ区切り
-        CSV（UTF-8）です。1列目に項目名または停留所名、2列目に着発区分（<code>着</code>
+        CSV（UTF-8）です。1列目に項目名または停留所名、2列目に着発区分（<code
+          >着</code
+        >
         / <code>発</code>）、3列目以降に各便のデータを記述します。
       </p>
       <ul class="spec-list small-text">
@@ -306,8 +329,11 @@
           <code>種別・愛称</code>, <code>号数</code>, <code>行き先</code> を認識します。
         </li>
         <li>
-          <b>マスター停留所抽出</b>: メタ行およびフッター行（<code>連続する列車</code>,
-          <code>備考</code>）を除いた1列目の停留所名を上から順に走査し、連続重複を除いたリストを路線のマスター停留所（インデックス
+          <b>マスター停留所抽出</b>: メタ行およびフッター行（<code
+            >連続する列車</code
+          >,
+          <code>備考</code
+          >）を除いた1列目の停留所名を上から順に走査し、連続重複を除いたリストを路線のマスター停留所（インデックス
           <code>0</code>〜<code>N</code>）として構築します。
         </li>
         <li>

@@ -26,27 +26,41 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "bun run check:svelte && bun run check:bun",
+    "check": "bun run check:svelte && bun check --no-script && bun fmt",
+    "check:ci": "bun run check:svelte && bun check --no-script && bun fmt --check",
     "check:svelte": "svelte-check --tsconfig ./tsconfig.json --tsgo",
-    "check:bun": "bun check",
     "update": "bun update",
-    "context": "bun run bunScript/context.ts"
+    "context": "ank-context",
+    "release:patch": "ank-release patch",
+    "release:minor": "ank-release minor",
+    "release:major": "ank-release major",
+    "release:pre": "ank-release pre",
+    "release:r": "ank-release release"
+  },
+  "toolkitDev": {
+    "context": {
+      "outputFile": "context_machirun.md",
+      "extraIgnore": [
+        "public/map/"
+      ]
+    }
   },
   "dependencies": {
     "beercss": "^5.0.3",
     "material-dynamic-colors": "^1.2.0"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.11",
     "@typescript/native": "npm:typescript@~7.0.2",
     "sass": "^1.108.2",
-    "svelte": "^5.60.0",
+    "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
     "vite": "^8.4.1",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.171.0"
   }
 }
