@@ -1,0 +1,52 @@
+{
+  "name": "machirun",
+  "appTitle": "Machirun",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "VRChatワールド「町林市 - ドライブ＆フライト」バス運行位置案内・マップ・Machirun Driver 配布ポータル",
+  "author": {
+    "name": "ANKRED",
+    "url": "https://ank.red",
+    "social": {
+      "x": "https://x.com/_ankred",
+      "misskey": "https://misskey.io/@Ankred"
+    }
+  },
+  "homepage": "https://machirun.ank.red",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ank-red/machirun.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ank-red/machirun/issues"
+  },
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "bun run check:svelte && bun run check:bun",
+    "check:svelte": "svelte-check --tsconfig ./tsconfig.json --tsgo",
+    "check:bun": "bun check",
+    "update": "bun update",
+    "context": "bun run bunScript/context.ts"
+  },
+  "dependencies": {
+    "beercss": "^5.0.3",
+    "material-dynamic-colors": "^1.2.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@tsconfig/svelte": "^5.0.9",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@~7.0.2",
+    "sass": "^1.108.2",
+    "svelte": "^5.60.0",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "wrangler": "^4.170.0"
+  }
+}
